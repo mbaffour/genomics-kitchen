@@ -1,6 +1,6 @@
 import { parseFASTA } from "./fastaParser.js";
 import { parseFASTQ } from "./fastqParser.js";
-import { reverseComplement, translateDNA, findORFs } from "./sequenceUtils.js";
+import { estimateMolecularWeight, reverseComplement, translateDNA, findORFs } from "./sequenceUtils.js";
 import { runDedupe } from "./dedupeEngine.js";
 import { runQC } from "./qcEngine.js";
 import { compareFastaTexts } from "./compareEngine.js";
@@ -15,6 +15,15 @@ export function runValidationTests() {
   add(tests, "Reverse complement", "Nucleotide ambiguity preserved", reverseComplement("ATGCRY", "DNA"), "RYGCAT");
   add(tests, "Translation", "ATG TAA -> M*", translateDNA("ATGTAA"), "M*");
   add(tests, "ORF coordinate", "Find one ORF", findORFs("CCCATGAAATAA", { minNt: 9 }).length, 1);
+
+  // Peptide molecular weight must be Sum(free residue masses) - (n-1)
+  // waters, i.e. exactly one water lighter than the free amino acids summed
+  // (not two waters lighter, the previous bug, or zero waters lighter).
+  add(tests, "Peptide MW (Gly-Gly known answer)", "132.12 Da", round2(estimateMolecularWeight("GG")), 132.12);
+  add(tests, "Peptide MW (Gly-Gly-Gly)", "189.17 Da", round2(estimateMolecularWeight("GGG")), 189.17);
+  add(tests, "Peptide MW (Ala-Gly)", "146.14 Da", round2(estimateMolecularWeight("AG")), 146.14);
+  add(tests, "Peptide MW (single residue = free amino acid)", "75.07 Da", round2(estimateMolecularWeight("G")), 75.07);
+
   const sift = runDedupe(demoData.proteinDuplicates, { format: "FASTA", sequenceType: "Protein", dedupeMode: "sequence" });
   add(tests, "SeqSieve dedupe", "3 input -> 2 unique", sift.summary.uniqueRepresentatives, 2);
   const qc = runQC(demoData.readsFastq, { format: "FASTQ" });
@@ -29,4 +38,8 @@ export function runValidationTests() {
 
 function add(tests, name, expected, observed, expectedValue) {
   tests.push({ name, expected, observed: String(observed), pass: observed === expectedValue, notes: observed === expectedValue ? "OK" : `Expected ${expectedValue}` });
+}
+
+function round2(value) {
+  return Math.round(value * 100) / 100;
 }

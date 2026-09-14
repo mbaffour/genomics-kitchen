@@ -1,4 +1,4 @@
-import { mean, median, percentile } from "./statsUtils.js";
+import { max, mean, median, min, percentile } from "./statsUtils.js";
 
 export const DNA_ALPHABET = /^[ACGTRYSWKMBDHVN\-.]*$/i;
 export const RNA_ALPHABET = /^[ACGURYSWKMBDHVN\-.]*$/i;
@@ -60,7 +60,7 @@ export function calculateNContent(sequence) {
 }
 
 export function calculateLengthStats(lengths) {
-  return { min: lengths.length ? Math.min(...lengths) : 0, max: lengths.length ? Math.max(...lengths) : 0, mean: mean(lengths), median: median(lengths), n50: calculateN50(lengths) };
+  return { min: min(lengths), max: max(lengths), mean: mean(lengths), median: median(lengths), n50: calculateN50(lengths) };
 }
 
 export function calculateN50(lengths) {

@@ -1,6 +1,21 @@
 export const mean = (values) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-export const min = (values) => values.length ? Math.min(...values) : 0;
-export const max = (values) => values.length ? Math.max(...values) : 0;
+
+// A plain loop, not Math.min(...values) / Math.max(...values): spreading a
+// large array into a function call blows the JS engine's argument-count
+// limit (RangeError: Maximum call stack size exceeded) at roughly 100k+
+// elements, which read-count arrays (FASTQ QC, length stats) can exceed.
+export const min = (values) => {
+  if (!values.length) return 0;
+  let result = values[0];
+  for (let i = 1; i < values.length; i += 1) if (values[i] < result) result = values[i];
+  return result;
+};
+export const max = (values) => {
+  if (!values.length) return 0;
+  let result = values[0];
+  for (let i = 1; i < values.length; i += 1) if (values[i] > result) result = values[i];
+  return result;
+};
 
 export function median(values) {
   if (!values.length) return 0;

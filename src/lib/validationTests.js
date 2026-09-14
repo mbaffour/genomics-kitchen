@@ -1,6 +1,7 @@
 import { parseFASTA } from "./fastaParser.js";
 import { parseFASTQ } from "./fastqParser.js";
-import { estimateMolecularWeight, reverseComplement, translateDNA, findORFs } from "./sequenceUtils.js";
+import { calculateLengthStats, estimateMolecularWeight, reverseComplement, translateDNA, findORFs } from "./sequenceUtils.js";
+import { min as statsMin, max as statsMax } from "./statsUtils.js";
 import { runDedupe } from "./dedupeEngine.js";
 import { runQC } from "./qcEngine.js";
 import { compareFastaTexts } from "./compareEngine.js";
@@ -23,6 +24,21 @@ export function runValidationTests() {
   add(tests, "Peptide MW (Gly-Gly-Gly)", "189.17 Da", round2(estimateMolecularWeight("GGG")), 189.17);
   add(tests, "Peptide MW (Ala-Gly)", "146.14 Da", round2(estimateMolecularWeight("AG")), 146.14);
   add(tests, "Peptide MW (single residue = free amino acid)", "75.07 Da", round2(estimateMolecularWeight("G")), 75.07);
+
+  // Math.min(...values)/Math.max(...values) crashes with RangeError once
+  // `values` is large enough to blow the engine's argument-count limit
+  // (roughly 100k+) — well past the ~125k reads ReadLens FASTQ QC can hit on
+  // a normal-sized read file. Exercise statsUtils directly and via
+  // calculateLengthStats with 200,000 elements.
+  const bigArray = new Array(200000).fill(0).map((_, i) => i % 1000);
+  let bigArrayOk = true;
+  try {
+    const s = calculateLengthStats(bigArray);
+    bigArrayOk = s.min === 0 && s.max === 999 && statsMin(bigArray) === 0 && statsMax(bigArray) === 999;
+  } catch (err) {
+    bigArrayOk = false;
+  }
+  add(tests, "Large-array min/max does not crash", "200,000-element array handled without RangeError", bigArrayOk, true);
 
   const sift = runDedupe(demoData.proteinDuplicates, { format: "FASTA", sequenceType: "Protein", dedupeMode: "sequence" });
   add(tests, "SeqSieve dedupe", "3 input -> 2 unique", sift.summary.uniqueRepresentatives, 2);

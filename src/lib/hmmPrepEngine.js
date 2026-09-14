@@ -1,7 +1,7 @@
 import { parseFASTA } from "./fastaParser.js";
 import { detectLowComplexityRegions, estimateIsoelectricPointSimple, estimateMolecularWeight, normalizeSequence, simpleHash, validateAlphabet } from "./sequenceUtils.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
-import { median, percentile } from "./statsUtils.js";
+import { max, median, min, percentile } from "./statsUtils.js";
 import { generateMethods, generateReport, reproducibilityJSON } from "./reportGenerator.js";
 
 export function runHMMForge(text, settings = {}) {
@@ -39,7 +39,7 @@ export function runHMMForge(text, settings = {}) {
     "# Optional consensus/profile inspection:",
     "hmmemit -c protein_family.hmm > protein_family_consensus.faa",
   ].join("\n");
-  const lengthRange = lengths.length ? `${Math.min(...lengths)}-${Math.max(...lengths)}` : "0-0";
+  const lengthRange = lengths.length ? `${min(lengths)}-${max(lengths)}` : "0-0";
   const summary = { inputProteins: parsed.records.length, keptProteins: kept.length, flaggedProteins: flagged.length, removedProteins: removed.length, duplicateGroups: duplicateRows.length ? new Set(duplicateRows.map((r) => r.group_id)).size : 0, medianLength: med, lengthRange };
   const warnings = [
     ...parsed.warnings,

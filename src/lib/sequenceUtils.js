@@ -93,7 +93,17 @@ const STANDARD = {
   GTT: "V", GTC: "V", GTA: "V", GTG: "V", GCT: "A", GCC: "A", GCA: "A", GCG: "A",
   GAT: "D", GAC: "D", GAA: "E", GAG: "E", GGT: "G", GGC: "G", GGA: "G", GGG: "G",
 };
-const BACTERIAL = { ...STANDARD, TGA: "*", ATA: "I" };
+// NCBI translation table 11 (bacterial/archaeal/plastid) shares table 1's
+// amino-acid assignments exactly (this is correct, not an oversight) — the
+// two codes differ only in which codons are permitted as translation
+// initiators. `ALTERNATIVE_START_CODONS` carries that distinction so callers
+// (ORFScout) can actually use the alternative start-codon set instead of
+// selecting "bacterial" and getting standard-code output back unchanged.
+const BACTERIAL = { ...STANDARD };
+export const ALTERNATIVE_START_CODONS = {
+  standard: ["ATG"],
+  bacterial: ["ATG", "GTG", "TTG"],
+};
 
 export function translateDNA(sequence, frame = 0, geneticCode = "standard") {
   const table = geneticCode === "bacterial" ? BACTERIAL : STANDARD;

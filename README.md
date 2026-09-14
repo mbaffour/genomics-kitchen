@@ -45,6 +45,8 @@ ORFScout predicts candidate ORFs, not gene annotations. Functional annotation re
 
 HMMForge prepares protein FASTA files and command recipes for external alignment and HMMER workflows. It does not run MAFFT or HMMER in the browser.
 
+ORFScout's bacterial/archaeal/plastid code (NCBI table 11) uses the same amino-acid assignments as the standard code — table 11 differs from table 1 only in which codons may initiate translation, so selecting it changes ORFScout's start-codon set (adding GTG/TTG to ATG), not the translated amino acids.
+
 FASTQ deduplication can alter apparent abundance. Keep mapping and count tables.
 
 ## Outputs

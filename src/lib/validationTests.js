@@ -6,6 +6,7 @@ import { runDedupe } from "./dedupeEngine.js";
 import { runQC } from "./qcEngine.js";
 import { compareFastaTexts } from "./compareEngine.js";
 import { runHMMForge } from "./hmmPrepEngine.js";
+import { runORFScout } from "./orfEngine.js";
 import { exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
 
@@ -41,6 +42,14 @@ export function runValidationTests() {
     bigArrayOk = false;
   }
   add(tests, "Large-array min/max does not crash", "200,000-element array handled without RangeError", bigArrayOk, true);
+
+  // Selecting the bacterial/archaeal/plastid code should actually change
+  // which ORFs are found (it adds GTG/TTG as start codons), not silently
+  // reproduce the standard-code result.
+  const geneticCodeSeq = "CCCGTGAAACCCTAACCC"; // GTG...TAA ORF, no ATG present
+  const standardOrfs = runORFScout(`>x\n${geneticCodeSeq}`, { geneticCode: "standard", startCodons: ["ATG"], minNt: 9, strand: "forward" }).orfs.length;
+  const bacterialOrfs = runORFScout(`>x\n${geneticCodeSeq}`, { geneticCode: "bacterial", startCodons: ["ATG", "GTG", "TTG"], minNt: 9, strand: "forward" }).orfs.length;
+  add(tests, "Bacterial genetic code changes ORF calls", "0 ATG-only ORFs, 1 with GTG start allowed", `${standardOrfs},${bacterialOrfs}`, "0,1");
 
   const sift = runDedupe(demoData.proteinDuplicates, { format: "FASTA", sequenceType: "Protein", dedupeMode: "sequence" });
   add(tests, "SeqSieve dedupe", "3 input -> 2 unique", sift.summary.uniqueRepresentatives, 2);

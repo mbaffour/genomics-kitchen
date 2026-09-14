@@ -2,7 +2,11 @@ import { max, mean, median, min, percentile } from "./statsUtils.js";
 
 export const DNA_ALPHABET = /^[ACGTRYSWKMBDHVN\-.]*$/i;
 export const RNA_ALPHABET = /^[ACGURYSWKMBDHVN\-.]*$/i;
-export const PROTEIN_ALPHABET = /^[ABCDEFGHIKLMNPQRSTVWXYZ*\-.]*$/i;
+// Includes J (Leu/Ile ambiguity), U (selenocysteine) and O (pyrrolysine) in
+// addition to the 20 standard + B/Z/X ambiguity codes, matching SeqSieve's
+// protein alphabet so the same input isn't flagged invalid by one tool and
+// accepted by the other.
+export const PROTEIN_ALPHABET = /^[ABCDEFGHIKLMNPQRSTVWXYZJUO*\-.]*$/i;
 
 const DNA_COMP = {
   A: "T", T: "A", U: "A", C: "G", G: "C", R: "Y", Y: "R", S: "S", W: "W",

@@ -1,6 +1,6 @@
 import { parseFASTA } from "./fastaParser.js";
 import { parseFASTQ } from "./fastqParser.js";
-import { calculateLengthStats, estimateMolecularWeight, reverseComplement, translateDNA, findORFs } from "./sequenceUtils.js";
+import { calculateLengthStats, estimateMolecularWeight, PROTEIN_ALPHABET, reverseComplement, translateDNA, findORFs, validateAlphabet } from "./sequenceUtils.js";
 import { min as statsMin, max as statsMax } from "./statsUtils.js";
 import { runDedupe } from "./dedupeEngine.js";
 import { runQC } from "./qcEngine.js";
@@ -50,6 +50,10 @@ export function runValidationTests() {
   const standardOrfs = runORFScout(`>x\n${geneticCodeSeq}`, { geneticCode: "standard", startCodons: ["ATG"], minNt: 9, strand: "forward" }).orfs.length;
   const bacterialOrfs = runORFScout(`>x\n${geneticCodeSeq}`, { geneticCode: "bacterial", startCodons: ["ATG", "GTG", "TTG"], minNt: 9, strand: "forward" }).orfs.length;
   add(tests, "Bacterial genetic code changes ORF calls", "0 ATG-only ORFs, 1 with GTG start allowed", `${standardOrfs},${bacterialOrfs}`, "0,1");
+
+  // Protein alphabet should accept J/U/O (matching SeqSieve's alphabet).
+  add(tests, "Protein alphabet accepts J/U/O", "JUO valid", validateAlphabet("MJUOK", "Protein").valid, true);
+  add(tests, "PROTEIN_ALPHABET regex accepts J/U/O", "true", PROTEIN_ALPHABET.test("JUO"), true);
 
   const sift = runDedupe(demoData.proteinDuplicates, { format: "FASTA", sequenceType: "Protein", dedupeMode: "sequence" });
   add(tests, "SeqSieve dedupe", "3 input -> 2 unique", sift.summary.uniqueRepresentatives, 2);

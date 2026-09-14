@@ -14,6 +14,8 @@ export function runValidationTests() {
   add(tests, "FASTA parser multiline", "2 records", parseFASTA(">a\nAC\nGT\n>b\nTT").records.length, 2);
   add(tests, "FASTQ parser mean Q", "Q40", Math.round(parseFASTQ("@r\nAC\n+\nII").records[0].meanQuality), 40);
   add(tests, "Reverse complement", "Nucleotide ambiguity preserved", reverseComplement("ATGCRY", "DNA"), "RYGCAT");
+  add(tests, "Reverse complement preserves case", "acgt stays lowercase", reverseComplement("acgt", "DNA"), "acgt");
+  add(tests, "Reverse complement preserves unmapped chars", "X is kept, not turned into N", reverseComplement("ATGCX", "DNA"), "XGCAT");
   add(tests, "Translation", "ATG TAA -> M*", translateDNA("ATGTAA"), "M*");
   add(tests, "ORF coordinate", "Find one ORF", findORFs("CCCATGAAATAA", { minNt: 9 }).length, 1);
 

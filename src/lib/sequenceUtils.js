@@ -39,7 +39,16 @@ export function validateAlphabet(sequence, sequenceType = "DNA") {
 export function reverseComplement(sequence, sequenceType = "DNA") {
   if (sequenceType === "Protein") return sequence;
   const comp = sequenceType === "RNA" ? RNA_COMP : DNA_COMP;
-  return [...String(sequence).toUpperCase()].reverse().map((ch) => comp[ch] || "N").join("");
+  return [...String(sequence)].reverse().map((ch) => {
+    const upper = ch.toUpperCase();
+    const mapped = comp[upper];
+    // Preserve soft-masking case, and leave truly unmappable characters
+    // (anything outside the IUPAC/gap table) as-is instead of collapsing
+    // them to "N" — substituting "N" is not involutive (rc(rc(x)) !== x)
+    // and silently discards whatever character was actually there.
+    if (mapped === undefined) return ch;
+    return ch === upper ? mapped : mapped.toLowerCase();
+  }).join("");
 }
 
 export function canonicalizeForReverseComplement(sequence, sequenceType = "DNA") {

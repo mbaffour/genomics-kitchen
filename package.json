@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node -e \"import('./src/lib/validationTests.js').then(({ runValidationTests }) => { const results = runValidationTests(); console.table(results); if (results.some((r) => !r.pass)) process.exit(1); })\""
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.2.0",

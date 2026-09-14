@@ -43,7 +43,7 @@ SeqCompare compares exact keys across files. Shared exact sequence identity is n
 
 ORFScout predicts candidate ORFs, not gene annotations. Functional annotation requires homology, domains, synteny, expression, or experimental evidence.
 
-HMMForge prepares protein FASTA files and command recipes for external alignment and HMMER workflows. It does not run MAFFT or HMMER in the browser.
+HMMForge prepares protein FASTA files and command recipes for external alignment and HMMER workflows. It does not run MAFFT or HMMER in the browser. Its per-record `chargeIndex` value is a clamped linear function of net charge fraction (K/R/H vs D/E composition), not a computed isoelectric point — it has no pKa model and no charge-vs-pH solve, and should not be read as a pI value.
 
 ORFScout's bacterial/archaeal/plastid code (NCBI table 11) uses the same amino-acid assignments as the standard code — table 11 differs from table 1 only in which codons may initiate translation, so selecting it changes ORFScout's start-codon set (adding GTG/TTG to ATG), not the translated amino acids.
 

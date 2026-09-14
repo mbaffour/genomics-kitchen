@@ -191,7 +191,12 @@ export function estimateMolecularWeight(protein) {
   return Math.max(0, aas.reduce((sum, aa) => sum + weights[aa], 0) - (aas.length ? (aas.length - 1) * WATER : 0));
 }
 
-export function estimateIsoelectricPointSimple(protein) {
+// NOT an isoelectric point: there is no pKa model and no charge-vs-pH solve
+// here, just a clamped linear function of net charge fraction. Kept under a
+// name that says what it is (a rough charge index) rather than `pI`, which
+// this could too easily be mistaken for next to real per-record
+// measurements like length and %X in the HMMForge QC table.
+export function estimateChargeIndex(protein) {
   const comp = aminoAcidComposition(protein);
   const basic = (comp.K || 0) + (comp.R || 0) + 0.3 * (comp.H || 0);
   const acidic = (comp.D || 0) + (comp.E || 0);

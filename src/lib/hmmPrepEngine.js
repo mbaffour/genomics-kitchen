@@ -1,5 +1,5 @@
 import { parseFASTA } from "./fastaParser.js";
-import { detectLowComplexityRegions, estimateIsoelectricPointSimple, estimateMolecularWeight, normalizeSequence, simpleHash, validateAlphabet } from "./sequenceUtils.js";
+import { detectLowComplexityRegions, estimateChargeIndex, estimateMolecularWeight, normalizeSequence, simpleHash, validateAlphabet } from "./sequenceUtils.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { max, median, min, percentile } from "./statsUtils.js";
 import { generateMethods, generateReport, reproducibilityJSON } from "./reportGenerator.js";
@@ -97,5 +97,5 @@ function classify(record, i, context) {
   if (lengthOutlierStatus !== "typical") reasons.push("length outlier");
   let decision = reasons.length ? "flag" : "keep";
   if ((seq.length < context.minLen && context.settings.removeBelowMin) || (seq.length > context.maxLen && context.settings.removeAboveMax) || hasInternalStop) decision = "remove";
-  return { originalIndex: record.index, originalId: record.id, safeId, originalHeader: record.header, length: seq.length, percentX: Number(percentX.toFixed(2)), percentGaps: Number(percentGaps.toFixed(2)), hasInternalStop, hasTerminalStop, duplicateOf: "", lengthOutlierStatus, decision, reasons, sequence: seq, molecularWeight: estimateMolecularWeight(seq), approximatePI: estimateIsoelectricPointSimple(seq), lowComplexityRegions: detectLowComplexityRegions(seq).length };
+  return { originalIndex: record.index, originalId: record.id, safeId, originalHeader: record.header, length: seq.length, percentX: Number(percentX.toFixed(2)), percentGaps: Number(percentGaps.toFixed(2)), hasInternalStop, hasTerminalStop, duplicateOf: "", lengthOutlierStatus, decision, reasons, sequence: seq, molecularWeight: estimateMolecularWeight(seq), chargeIndex: estimateChargeIndex(seq), lowComplexityRegions: detectLowComplexityRegions(seq).length };
 }

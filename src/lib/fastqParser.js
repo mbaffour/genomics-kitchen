@@ -1,5 +1,33 @@
 import { assertReadableText } from "./inputCheck.js";
 
+// Where the broken record starting at `from` ends, and what is wrong with it.
+// Sequence lines never start with "@", quality lines can; so after the "+" line,
+// quality is consumed by length unless an "@" line plainly opens a new record.
+function readBroken(lines, from, to) {
+  const opensRecord = (i) => lines[i].startsWith("@")
+    && (lines[i + 2]?.startsWith("+") || /^[ACGTUNacgtun]+$/.test(lines[i + 1] ?? ""));
+  let plus = from + 1;
+  let length = 0;
+  while (plus < to && !lines[plus].startsWith("+") && !lines[plus].startsWith("@")) length += lines[plus++].length;
+  let end = plus;
+  let quality = 0;
+  if (plus < to && lines[plus].startsWith("+")) {
+    end = plus + 1;
+    let got = 0;
+    while (end < to && (quality === 0 || got < length) && !opensRecord(end)) {
+      got += lines[end++].length;
+      quality += 1;
+    }
+  }
+  const separated = end > plus;
+  let problem = "not a four-line FASTQ record";
+  if (!lines[from].startsWith("@")) problem = "expected an @ header";
+  else if (separated && plus - from === 2 && quality) problem = `sequence length (${length}) does not match quality length (${lines[plus + 1].length})`;
+  else if (separated && plus - from > 2) problem = "wrapped (multi-line) FASTQ is not supported";
+  else if (lines.slice(from, end).filter(Boolean).length < 4) problem = "incomplete record";
+  return { end, problem };
+}
+
 // Four-line FASTQ. Blank lines are skipped between records and at the end; a
 // record that is not a valid four-line block is left out of every statistic and
 // export, and counted in `excluded`.
@@ -21,15 +49,15 @@ export function parseFASTQ(text = "") {
     if (!isRecordAt(i)) {
       let next = i + 1;
       while (next < lines.length && !isRecordAt(next)) next += 1;
-      excluded += 1;
-      const block = lines.slice(i, next);
-      let problem = "not a four-line FASTQ record";
-      if (!headerLine.startsWith("@")) problem = "expected an @ header";
-      else if (block[2]?.startsWith("+")) problem = `sequence length (${block[1].length}) does not match quality length (${(block[3] ?? "").length})`;
-      else if (block.slice(3).some((line) => line.startsWith("+"))) problem = "wrapped (multi-line) FASTQ is not supported";
-      else if (block.filter(Boolean).length < 4) problem = "incomplete record";
-      const name = headerLine.startsWith("@") ? headerLine.slice(1).trim().split(/\s+/)[0] : "FASTQ";
-      warnings.push(`${name || "FASTQ"}: Excluded, ${problem} (line ${i + 1}).`);
+      // The unreadable stretch may hold many records; each one is counted.
+      for (let j = i; j < next;) {
+        if (!lines[j].trim()) { j += 1; continue; }
+        const { end, problem } = readBroken(lines, j, next);
+        const name = lines[j].startsWith("@") ? lines[j].slice(1).trim().split(/\s+/)[0] : "FASTQ";
+        warnings.push(`${name || "FASTQ"}: Excluded, ${problem} (line ${j + 1}).`);
+        excluded += 1;
+        j = end;
+      }
       i = next;
       continue;
     }

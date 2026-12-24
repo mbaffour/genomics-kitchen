@@ -65,6 +65,7 @@ export function runValidationTests() {
   add(tests, "HMMForge filtering", "short sequence removed", hmm.removed.length >= 1, true);
   add(tests, "Export TSV", "Header plus row, final newline", exportTSV([{ a: 1 }], ["a"]), "a\n1\n");
   addParserTests(tests);
+  addScaleAndCompareTests(tests);
   return tests;
 }
 
@@ -87,6 +88,36 @@ function addParserTests(tests) {
   add(tests, "Gzip input is named", "gzip message", thrownMessage(() => parseFASTA("\u001f\ufffd\u0008")).includes("gzip"), true);
   const two = exportFASTA([{ id: "a", sequence: "ACGT" }, { id: "b", sequence: "GG" }]);
   add(tests, "Concatenated FASTA exports keep every record", "4 records", parseFASTA(two + two).records.length, 4);
+}
+
+function addScaleAndCompareTests(tests) {
+  // Short unique sequences: 200,000 groups is past the old argument-count limit.
+  const base = "ACGT";
+  let many = "";
+  for (let i = 0; i < 200000; i += 1) {
+    let n = i;
+    let seq = "";
+    for (let k = 0; k < 10; k += 1) { seq += base[n & 3]; n >>= 2; }
+    many += `>r${i}\n${seq}\n`;
+  }
+  let observed = "";
+  try {
+    const s = runDedupe(many, { sequenceType: "DNA" }).summary;
+    observed = `${s.uniqueRepresentatives},${s.largestDuplicateGroup}`;
+  } catch (error) { observed = error.message; }
+  add(tests, "SeqSieve 200,000 unique records", "200000 groups, largest 1", observed, "200000,1");
+
+  // These two different 30-mers have the same 32-bit FNV-1a hash.
+  const collide = compareFastaTexts([
+    { name: "one.fasta", text: ">a\nCAGAAAAAGCCGGAGAGTTGAATACATTAT\n" },
+    { name: "two.fasta", text: ">b\nTAAACTTTCACTATCCTCGACCTTGACTAC\n" },
+  ], {});
+  const pair = collide.pairwise[0];
+  add(tests, "SeqCompare hash collision is not overlap", "0 shared, Jaccard 0, 2 key ids", `${pair.sharedKeys},${pair.jaccard},${new Set(collide.globalKeys.map((g) => g.globalKeyId)).size}`, "0,0,2");
+
+  const same = compareFastaTexts([{ name: "proteins.faa", text: ">a\nMKT\n" }, { name: "proteins.faa", text: ">b\nMKV\n" }], {});
+  const table = same.exports.presenceTsv.trim().split("\n").map((line) => line.split("\t"));
+  add(tests, "SeqCompare same-named files keep two columns", "proteins and proteins (2), a in the first", `${table[0].slice(5, 7).join("|")};${table[1].slice(5, 7).join("")};${same.warnings.some((w) => w.includes("proteins (2)"))}`, "proteins|proteins (2);10;true");
 }
 
 function thrownMessage(run) {

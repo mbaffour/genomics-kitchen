@@ -1,21 +1,28 @@
 import { parseFASTA } from "./fastaParser.js";
 import { canonicalizeForReverseComplement, detectSequenceType, normalizeSequence, simpleHash } from "./sequenceUtils.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
-import { jaccard } from "./statsUtils.js";
+import { jaccard, pairwise } from "./statsUtils.js";
 import { generateMethods, generateReport, reproducibilityJSON } from "./reportGenerator.js";
+import { assertNotFASTQ } from "./inputCheck.js";
+import { fileStem, uniqueLabels } from "./labels.js";
+import { lazyExports } from "./lazy.js";
 
 export function compareFastaTexts(inputs, settings = {}) {
+  const requested = inputs.map((input) => String(input.label ?? "").trim() || fileStem(input.name));
+  const labels = uniqueLabels(requested);
   const parsedFiles = inputs.map((input, i) => {
+    assertNotFASTQ(input.text, "SeqCompare");
     const parsed = parseFASTA(input.text);
-    return { fileId: `file_${i + 1}`, fileName: input.name, displayLabel: input.label || input.name, records: parsed.records, warnings: parsed.warnings };
+    return { fileId: `file_${i + 1}`, fileName: input.name, displayLabel: labels[i], records: parsed.records, warnings: parsed.warnings };
   });
   const sequenceType = settings.sequenceType === "Auto" || !settings.sequenceType ? detectSequenceType(parsedFiles.flatMap((f) => f.records)) : settings.sequenceType;
   const fileKeyMaps = buildFileKeyMaps(parsedFiles, { ...settings, sequenceType });
-  const globalKeys = buildGlobalPresenceMatrix(fileKeyMaps, settings);
+  const globalKeys = buildGlobalPresenceMatrix(fileKeyMaps);
   const classified = classifyCoreAccessorySpecific(globalKeys, parsedFiles);
-  const pairwise = calculatePairwiseOverlap(parsedFiles, globalKeys);
-  const mostSimilar = [...pairwise].sort((a, b) => b.jaccard - a.jaccard)[0];
-  const leastSimilar = [...pairwise].sort((a, b) => a.jaccard - b.jaccard)[0];
+  const overlap = calculatePairwiseOverlap(parsedFiles, globalKeys);
+  const ranked = [...overlap].sort((a, b) => b.jaccard - a.jaccard);
+  const tied = ranked.length > 1 && ranked[0].jaccard === ranked[ranked.length - 1].jaccard;
+  const pairName = (pair) => (!pair ? "" : tied ? `All pairs equal (Jaccard ${pair.jaccard})` : `${pair.fileA} / ${pair.fileB}`);
   const summary = {
     files: parsedFiles.length,
     totalRecords: parsedFiles.reduce((sum, f) => sum + f.records.length, 0),
@@ -24,44 +31,54 @@ export function compareFastaTexts(inputs, settings = {}) {
     accessoryKeys: classified.accessory.length,
     fileSpecificKeys: classified.fileSpecific.length,
     largestFile: parsedFiles.reduce((best, f) => f.records.length > (best.records?.length || -1) ? f : best, {}).displayLabel,
-    mostSimilarPair: mostSimilar ? `${mostSimilar.fileA} / ${mostSimilar.fileB}` : "",
-    leastSimilarPair: leastSimilar ? `${leastSimilar.fileA} / ${leastSimilar.fileB}` : "",
-    warnings: parsedFiles.reduce((sum, f) => sum + f.warnings.length, 0),
+    mostSimilarPair: pairName(ranked[0]),
+    leastSimilarPair: pairName(ranked[ranked.length - 1]),
+    warnings: 0,
   };
   const warnings = [
+    ...labels.flatMap((label, i) => (label === requested[i] ? [] : [`Two files or columns would have been named "${requested[i]}"; file ${i + 1} (${inputs[i].name}) is shown as "${label}".`])),
     ...parsedFiles.flatMap((f) => f.warnings.map((w) => `${f.displayLabel}: ${w}`)),
+  ];
+  summary.warnings = warnings.length;
+  const caveats = [
     "Exact multi-file overlap is not proof of homology.",
     "Similar but non-identical sequences require alignment or clustering tools.",
     ...(settings.reverseComplement ? ["Reverse-complement-aware comparison is for nucleotide sequences only."] : []),
     ...(settings.compareBy === "id" ? ["Header formats may affect ID-based comparison across pipelines."] : []),
   ];
+  const input = { files: parsedFiles.map((f) => ({ fileId: f.fileId, label: f.displayLabel, fileName: f.fileName, records: f.records.length })) };
   const methods = generateMethods("SeqCompare", settings, summary);
-  const matrixRows = globalKeys.map((g) => ({
+  const matrixColumns = ["key_id", "representative_id", "representative_length", "presence_count", "file_membership_pattern", ...labels, ...labels.map((l) => `count_in_${l}`), "key_hash"];
+  const matrixRows = () => globalKeys.map((g) => ({
     key_id: g.globalKeyId,
     representative_id: g.representativeId,
     representative_length: g.representativeLength,
     presence_count: g.presentInFiles.length,
     file_membership_pattern: g.membershipPattern,
-    ...Object.fromEntries(parsedFiles.map((f) => [f.displayLabel, g.presentInFiles.includes(f.fileId) ? 1 : 0])),
+    ...Object.fromEntries(parsedFiles.map((f) => [f.displayLabel, g.countsByFile[f.fileId] ? 1 : 0])),
     ...Object.fromEntries(parsedFiles.map((f) => [`count_in_${f.displayLabel}`, g.countsByFile[f.fileId] || 0])),
+    key_hash: g.keyHash,
   }));
+  const labelOf = Object.fromEntries(parsedFiles.map((f) => [f.fileId, f.displayLabel]));
+  const fasta = (keys) => () => exportFASTA(keys.map((g) => exportRecord(g, labelOf)));
   return {
     parsedFiles,
     sequenceType,
     globalKeys,
     ...classified,
-    pairwise,
+    pairwise: overlap,
     summary,
     warnings,
-    exports: {
-      coreFasta: exportFASTA(classified.core.map(exportRecord)),
-      accessoryFasta: exportFASTA(classified.accessory.map(exportRecord)),
-      fileSpecificFasta: exportFASTA(classified.fileSpecific.map(exportRecord)),
-      presenceTsv: exportTSV(matrixRows, Object.keys(matrixRows[0] || { key_id: "" })),
-      pairwiseTsv: exportTSV(pairwise, ["fileA", "fileB", "keysA", "keysB", "sharedKeys", "onlyA", "onlyB", "jaccard", "percentAInB", "percentBInA"]),
-      summaryReport: generateReport({ toolName: "SeqCompare", settings, summary, warnings, methods }),
-      json: JSON.stringify(reproducibilityJSON({ toolName: "SeqCompare", settings, summary, warnings, globalKeys }), null, 2),
-    },
+    caveats,
+    exports: lazyExports({
+      coreFasta: fasta(classified.core),
+      accessoryFasta: fasta(classified.accessory),
+      fileSpecificFasta: fasta(classified.fileSpecific),
+      presenceTsv: () => exportTSV(matrixRows(), matrixColumns),
+      pairwiseTsv: () => exportTSV(overlap, ["fileA", "fileB", "keysA", "keysB", "sharedKeys", "onlyA", "onlyB", "jaccard", "percentAInB", "percentBInA"]),
+      summaryReport: () => generateReport({ toolName: "SeqCompare", input, settings, summary, warnings, caveats, methods }),
+      json: () => JSON.stringify(reproducibilityJSON({ toolName: "SeqCompare", input, settings, summary, warnings, caveats, globalKeys }), null, 2),
+    }),
     methods,
   };
 }
@@ -86,7 +103,8 @@ export function buildGlobalPresenceMatrix(fileKeyMaps) {
       if (!global.has(key)) {
         const rep = records[0];
         global.set(key, {
-          globalKeyId: simpleHash(key),
+          // Sequential, so it is unique; the 32-bit key_hash can collide.
+          globalKeyId: `key_${String(global.size + 1).padStart(6, "0")}`,
           key,
           keyHash: simpleHash(key),
           representativeRecord: rep,
@@ -125,17 +143,23 @@ export function classifyCoreAccessorySpecific(globalKeys, files) {
   };
 }
 
+// Counted from file membership of each full key, never from its hash.
 export function calculatePairwiseOverlap(files, globalKeys) {
-  const byFile = Object.fromEntries(files.map((f) => [f.fileId, new Set(globalKeys.filter((g) => g.presentInFiles.includes(f.fileId)).map((g) => g.keyHash))]));
-  const rows = [];
-  for (let i = 0; i < files.length; i += 1) {
-    for (let j = i + 1; j < files.length; j += 1) {
-      const a = files[i], b = files[j], setA = byFile[a.fileId], setB = byFile[b.fileId];
-      const sharedKeys = [...setA].filter((k) => setB.has(k)).length;
-      rows.push({ fileA: a.displayLabel, fileB: b.displayLabel, keysA: setA.size, keysB: setB.size, sharedKeys, onlyA: setA.size - sharedKeys, onlyB: setB.size - sharedKeys, jaccard: Number(jaccard(setA, setB).toFixed(4)), percentAInB: setA.size ? (sharedKeys / setA.size * 100).toFixed(2) : "0.00", percentBInA: setB.size ? (sharedKeys / setB.size * 100).toFixed(2) : "0.00" });
+  const size = files.map(() => 0);
+  const shared = files.map(() => files.map(() => 0));
+  const column = Object.fromEntries(files.map((f, i) => [f.fileId, i]));
+  for (const g of globalKeys) {
+    const present = g.presentInFiles.map((id) => column[id]);
+    for (const i of present) {
+      size[i] += 1;
+      for (const j of present) shared[i][j] += 1;
     }
   }
-  return rows;
+  return pairwise(files, (a, b, i, j) => {
+    const both = shared[i][j];
+    const union = size[i] + size[j] - both;
+    return { fileA: a.displayLabel, fileB: b.displayLabel, keysA: size[i], keysB: size[j], sharedKeys: both, onlyA: size[i] - both, onlyB: size[j] - both, jaccard: Number((union ? both / union : 0).toFixed(4)), percentAInB: size[i] ? (both / size[i] * 100).toFixed(2) : "0.00", percentBInA: size[j] ? (both / size[j] * 100).toFixed(2) : "0.00" };
+  });
 }
 
 export const getKeysPresentInAllFiles = (globalKeys, files) => globalKeys.filter((g) => g.presentInFiles.length === files.length);
@@ -145,6 +169,8 @@ export const getKeysPresentInSelectedFiles = (globalKeys, fileIds, exactPattern 
 export const calculateJaccard = (a, b) => jaccard(a, b);
 export const exportMultiCompareResults = (result) => result.exports;
 
-function exportRecord(g) {
-  return { id: g.representativeId, header: `${g.representativeHeader} presence_count=${g.presentInFiles.length} files_present=${g.presentInFiles.join(",")} counts_by_file=${JSON.stringify(g.countsByFile)}`, sequence: g.representativeSequence };
+function exportRecord(g, labelOf) {
+  const names = (ids) => ids.map((id) => labelOf[id].replace(/\s+/g, "_"));
+  const counts = g.presentInFiles.map((id) => `${labelOf[id].replace(/\s+/g, "_")}:${g.countsByFile[id]}`);
+  return { id: g.representativeId, header: `${g.representativeHeader} presence_count=${g.presentInFiles.length} files_present=${names(g.presentInFiles).join(",")} counts_by_file=${counts.join(",")}`, sequence: g.representativeSequence };
 }

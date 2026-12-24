@@ -1,16 +1,38 @@
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.3.0";
 
-export function generateMethods(toolName, settings = {}, summary = {}) {
-  const mode = settings.mode || settings.compareBy || settings.dedupeMode || "exact sequence content";
-  const caveat = toolName === "HMMForge"
-    ? "HMMForge prepared input files and command recipes; external alignment and HMMER tools were not run in the browser."
-    : toolName === "ORFScout"
-      ? "ORFs were reported as candidate open reading frames, not functional gene annotations."
-      : "Exact matching was used where relevant; similar but non-identical sequences require alignment, clustering, or homology tools.";
-  return `${toolName} in Genomics Kitchen v${APP_VERSION} was used with ${mode} settings. Original identifiers, headers, counts, warnings, and selected parameters were preserved in exported reports where applicable. ${caveat}`;
+const yesNo = (value) => (value ? "on" : "off");
+const normalisation = (s) => `case-sensitive ${yesNo(s.caseSensitive)}, whitespace removal ${yesNo(s.removeWhitespace ?? true)}, gap removal ${yesNo(s.removeGaps)}, reverse-complement matching ${yesNo(s.reverseComplement)}`;
+
+// Methods text written from the settings the run actually used.
+export function generateMethods(toolName, s = {}, summary = {}) {
+  const start = `${toolName} in Genomics Kitchen v${APP_VERSION}`;
+  if (toolName === "SeqSieve") {
+    const by = { sequence: "exact sequence content", id: "parsed sequence ID", record: "exact ID plus sequence (the header description is ignored)" }[s.dedupeMode || "sequence"];
+    const rule = { first: "first occurrence", longest_sequence: "longest sequence", longest_header: "longest header", highest_mean_quality: "highest mean quality", rename: "first occurrence, renamed" }[s.representativeRule || "first"];
+    return `${start} collapsed exact duplicates by ${by} (${normalisation(s)}; representative: ${rule}). ${summary.inputRecords} input records gave ${summary.uniqueRepresentatives} representatives. Similar but non-identical sequences were not clustered.`;
+  }
+  if (toolName === "ReadLens") {
+    return `${start} summarised ${summary.records} ${summary.format} records (${summary.sequenceType}). GC and N percentages are pooled over all bases (GC over A, C, G, T/U; N over all non-gap characters); read quality is the arithmetic mean Phred+33 score of each read; low-quality reads are those with a mean below Q${s.lowQualityThreshold ?? 20}. Duplicates were exact matches (case-sensitive ${yesNo(s.caseSensitive)}, reverse-complement matching ${yesNo(s.reverseComplement)}).`;
+  }
+  if (toolName === "SeqCompare") {
+    const by = { sequence: "exact normalized sequence", id: "parsed ID", record: "exact ID plus normalized sequence" }[s.compareBy || "sequence"];
+    return `${start} compared ${summary.files} FASTA files by ${by} (${normalisation(s)}). Core keys were present in every file, accessory keys in at least two but not all, and file-specific keys in one. Exact overlap is not evidence of homology.`;
+  }
+  if (toolName === "ORFScout") {
+    if (s.mode === "translation") return `${start} produced six-frame translations (NCBI translation table ${s.geneticCode === "bacterial" ? 11 : 1}). No ORFs were called.`;
+    const starts = s.mode === "stop-stop" ? "" : ` with start codons ${(s.startCodons || ["ATG"]).join(", ")}`;
+    const initiator = s.mode === "stop-stop" ? "" : " The initiator codon was translated as M.";
+    return `${start} reported ${s.mode === "stop-stop" ? "stop-to-stop" : "start-to-stop"} open reading frames${starts}, stop codons ${(s.stopCodons || ["TAA", "TAG", "TGA"]).join(", ")}, NCBI translation table ${s.geneticCode === "bacterial" ? 11 : 1}, a minimum length of ${s.minNt} nt (stop codon included), ${s.strand === "forward" ? "forward strand only" : s.strand === "reverse" ? "reverse strand only" : "both strands"}, partial ORFs ${s.includePartial ? "included" : "excluded"}.${initiator} Coordinates are 1-based and inclusive. These are candidate ORFs, not gene annotations.`;
+  }
+  if (toolName === "HMMForge") {
+    const dedupe = s.dedupe === false ? "without deduplication" : "after collapsing exact duplicate sequences";
+    return `${start} prepared ${summary.inputProteins} protein records ${dedupe}. Length outliers were those outside Q1 - 1.5 IQR to Q3 + 1.5 IQR (fences at least 5% of the median from the median; here ${summary.lengthFenceLow} to ${summary.lengthFenceHigh} aa). Records with more than ${s.maxX} percent X or ${s.maxGaps} percent gaps were flagged; records with internal stops were removed; length limits were ${s.minLength} to ${s.maxLength} aa. MAFFT and HMMER were not run in the browser.`;
+  }
+  return `${start} was used.`;
 }
 
-export function generateReport({ toolName, input = {}, settings = {}, summary = {}, warnings = [], methods = "" }) {
+export function generateReport({ toolName, input = {}, settings = {}, summary = {}, warnings = [], caveats = [], methods = "" }) {
+  const list = (items) => (items.length ? items.map((w) => `- ${w}`).join("\n") : "None reported.");
   return [
     "Genomics Kitchen",
     `Tool: ${toolName}`,
@@ -27,16 +49,14 @@ export function generateReport({ toolName, input = {}, settings = {}, summary = 
     JSON.stringify(summary, null, 2),
     "",
     "Warnings",
-    warnings.length ? warnings.map((w) => `- ${w}`).join("\n") : "None reported.",
+    list(warnings),
+    "",
+    "Scientific caveats",
+    list(caveats),
     "",
     "Methods-ready paragraph",
     methods || generateMethods(toolName, settings, summary),
     "",
-    "Scientific caveats",
-    "- Exact deduplication is not clustering.",
-    "- ORF prediction is not gene annotation.",
-    "- FASTQ deduplication can alter apparent abundance; keep count tables.",
-    "- HMMForge prepares files and command recipes; it does not run HMMER in the browser.",
   ].join("\n");
 }
 

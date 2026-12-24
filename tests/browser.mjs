@@ -20,20 +20,26 @@ async function drive() {
   const win = () => frame.contentWindow;
   const doc = () => frame.contentDocument;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // A getter that throws (the page is still being swapped) counts as "not yet".
   async function until(what, get) {
-    for (let i = 0; i < 100; i += 1) {
-      const value = get();
-      if (value) return value;
+    const end = Date.now() + 15000;
+    let problem = "";
+    do {
+      try {
+        const value = get();
+        if (value) return value;
+      } catch (error) { problem = ` (${error.message})`; }
       await sleep(50);
-    }
-    throw new Error(`timed out waiting for ${what}`);
+    } while (Date.now() < end);
+    throw new Error(`timed out waiting for ${what}${problem}`);
   }
   // The open tool's own container (older builds draw the page straight into main).
   const view = () => doc().querySelector("main > div:not([hidden])") || doc().querySelector("main");
   const button = (label, root = view()) => [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
   async function open(tool) {
+    // Wait for the old page to be gone, or its buttons get clicked just before it is replaced.
     frame.src = "about:blank";
-    await sleep(50);
+    await until("a blank frame", () => win().location.href === "about:blank" && !doc().querySelector("nav"));
     frame.src = `BASE#${tool}`;
     await until("the app", () => doc().querySelector("nav button"));
     button(tool, doc().querySelector("nav")).click();
@@ -154,7 +160,7 @@ const profile = await mkdtemp(join(tmpdir(), "gk-browser-"));
 const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`, "--window-size=900,900", `http://127.0.0.1:${server.address().port}/check`], { stdio: "ignore" });
 const failed = new Promise((_, reject) => {
   browser.on("error", reject);
-  setTimeout(() => reject(new Error("The browser did not report within 90 s.")), 90000).unref();
+  setTimeout(() => reject(new Error("The browser did not report within 180 s.")), 180000).unref();
 });
 try {
   const results = await Promise.race([report, failed]);

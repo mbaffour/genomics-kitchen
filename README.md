@@ -80,6 +80,10 @@ Large files are limited by browser memory. Genomics Kitchen warns above 50 MB an
 
 ## Validation
 
+`npm test` runs the checks below; after `npm run build`, `npm run test:browser`
+drives the app in an installed Chrome or Chromium (set `CHROME` to its path if it
+is not found).
+
 Open the Validation page to run parser, reverse-complement, translation, ORF coordinate, deduplication, QC, comparison, HMMForge, and export checks.
 
 ## Development

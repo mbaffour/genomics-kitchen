@@ -20,7 +20,8 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
   of 0 or blank is refused (it silently meant 90).
 - Numbers change: a blank line in a FASTQ no longer creates or corrupts reads
   (3 Q40 reads plus a blank line: 3 reads, mean Q 40; was 4 reads, mean Q 30).
-  Broken records are left out of statistics and exports and counted.
+  Broken records are left out of statistics and exports, and each one is
+  counted and listed (50 broken reads in a row: 50 excluded, not 1).
 - Numbers change: ReadLens GC and N are pooled over bases (a 100 kb record at
   80% GC plus three 200 nt AT records: 79.52%, was 20.00%). The per-record mean
   is shown separately.
@@ -36,7 +37,8 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
   at least 5% of the median from it (was median +/- 1.5 IQR). Lengths 299 to 302
   among 300s are no longer dropped. Maximum percent X or gaps of 0 means 0.
 - Numbers change: peptide mass is blank when X, B or Z is present (`GXG` was
-  132.12, the mass of `GG`); U and O are counted.
+  132.12, the mass of `GG`); U and O are counted, and J is counted with the
+  Leu/Ile mass (`GJG` 245.27, was 132.12).
 - Numbers change: sequence type is decided by proportion (5,000 nt plus one X is
   DNA, was Protein; `MKRSTVDGHNAY` is Protein, was DNA).
 - Numbers change: digits and spaces inside FASTA sequence lines are not counted.
@@ -66,12 +68,18 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
 - "Send to" buttons now deliver the output; tools keep their input and results
   while you move between pages; browser Back and links work.
 - HMMForge option to remove alignment gaps. ReadLens invalid-character table.
+- `npm run test:browser`: drives the built app in headless Chrome (also in CI).
 
 ### Fixed
 
 - SeqSieve and ORFScout no longer crash on very large inputs.
 - Figures export readably on white in either theme.
 - Exports end with a newline and are built only when downloaded.
+- An output too large to build in the browser now gives a message, in its tab
+  and by the export and send buttons, instead of doing nothing or blanking the
+  app. A tool that fails to draw no longer takes the other tools with it.
+- The standalone legend key is wide enough for long upper-case file names, and
+  the partial-ORF entry shows the fill and outline the map draws.
 - Plain messages for gzip files, FASTQ given to a FASTA tool, and protein or
   nucleotide input to the wrong tool. ORFScout accepts RNA.
 - Phone and 1280x800 layout; the Workflow panel no longer covers buttons.

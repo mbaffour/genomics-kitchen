@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useFailure } from "./useFailure.js";
 import { readExport } from "../lib/lazy.js";
 import { downloadTextFile, timestampedFilename } from "../lib/exporters.js";
 import { fileStem } from "../lib/labels.js";
@@ -17,7 +17,7 @@ const extensionOf = (key) => (key === "json" ? "json" : /Tsv$/.test(key) ? "tsv"
 export default function ExportPantry({ tool, inputName = "", exports = {} }) {
   // Keys only: each export is built when its button is pressed.
   const entries = Object.keys(exports);
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useFailure(exports);
   function save(key) {
     const { text, error } = readExport(exports, key);
     setFailed(error ? `${LABELS[key] || key}: ${error}` : "");

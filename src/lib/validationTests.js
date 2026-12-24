@@ -269,6 +269,11 @@ function addRoundTwoTests(tests) {
   add(tests, "Maximum percent gaps of 0 means 0", "flag", runHMMForge(">a\nMKT-AAAAAAAAAAAAAAAA\n", { maxGaps: 0 }).classifications[0].decision, "flag");
   const two = compareFastaTexts([{ name: "alpha.fasta", text: ">a\nACGT\n" }, { name: "beta.fasta", text: ">b\nACGT\n" }], {});
   add(tests, "SeqCompare FASTA headers name files by label", "alpha and beta", two.exports.coreFasta.split("\n")[0], ">a presence_count=2 files_present=alpha,beta counts_by_file=alpha:1,beta:1");
+  // Lengths 100 to 120: 21 values in whole-number bins of 2 give 11 bins.
+  const reads = runQC(Array.from({ length: 21 }, (_, i) => `>r${i}\n${"A".repeat(100 + i)}`).join("\n"), {}).charts.lengthHistogram;
+  add(tests, "ReadLens length bins are whole numbers", "11 bins", `${reads.length},${reads.every((b) => Number.isInteger(b.start))}`, "11,true");
+  const report = runQC(">a\nACGT\n", {}, { fileName: "isolate_7.fasta" }).exports.report;
+  add(tests, "Report names the input file", "isolate_7.fasta", report.includes('"fileName": "isolate_7.fasta"'), true);
   // 2 x 75.07 (G) + 131.17 (J) - 2 x 18.02 (water).
   add(tests, "Peptide MW counts J as Leu/Ile", "245.27 Da", round2(estimateMolecularWeight("GJG")), 245.27);
 }

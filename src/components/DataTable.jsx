@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useFailure } from "./useFailure.js";
 import { lazyExports, readExport } from "../lib/lazy.js";
 import { downloadTextFile, timestampedFilename, exportCSV } from "../lib/exporters.js";
 
@@ -7,7 +7,7 @@ import { downloadTextFile, timestampedFilename, exportCSV } from "../lib/exporte
 // spreadsheet-ready for downstream analysis / figures.
 export default function DataTable({ rows = [], columns, limit = 150, caption, csvName = "table" }) {
   const cols = columns || Object.keys(rows[0] || {});
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useFailure(rows);
   if (!rows.length) return null;
   function exportCsv() {
     const { text, error } = readExport(lazyExports({ csv: () => exportCSV(rows, cols) }), "csv");

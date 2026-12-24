@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { readExport } from "../lib/lazy.js";
+import { useFailure } from "../components/useFailure.js";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
@@ -27,7 +27,7 @@ export default function HMMForge({ setPage }) {
   });
   const { send } = useWorkspace();
   const result = run?.out;
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useFailure(result?.exports);
   function sendTo(tool) {
     const { text, error } = readExport(result.exports, "cleanedFasta");
     setFailed(error || "");

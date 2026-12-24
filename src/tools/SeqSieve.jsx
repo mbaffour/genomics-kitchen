@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { readExport } from "../lib/lazy.js";
+import { useFailure } from "../components/useFailure.js";
 import ExportPreview from "../components/ExportPreview.jsx";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
@@ -28,7 +29,7 @@ export default function SeqSieve({ setPage }) {
   });
   const { send } = useWorkspace();
   const result = run?.out;
-  const [failed, setFailed] = useState("");
+  const [failed, setFailed] = useFailure(result?.exports);
   function sendTo(tool, extension, key) {
     const { text, error } = readExport(result.exports, key);
     setFailed(error || "");

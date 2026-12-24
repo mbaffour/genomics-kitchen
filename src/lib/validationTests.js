@@ -10,6 +10,7 @@ import { runORFScout } from "./orfEngine.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
 import { groupWarnings } from "./warnings.js";
+import { lazyExports, readExport } from "./lazy.js";
 import { histogramFigure, keyFigure, legendText, orfFigure, orfSeries, orfTracks } from "./figures.js";
 
 export function runValidationTests() {
@@ -72,6 +73,7 @@ export function runValidationTests() {
   addMetricTests(tests);
   addFigureTests(tests);
   addEmptyExportTest(tests);
+  addRoundTwoTests(tests);
   const repeated = groupWarnings(Array.from({ length: 39 }, (_, i) => `x: Duplicate ID also seen at record ${i + 1}`).concat("y: Empty sequence."));
   add(tests, "Repeated warnings are grouped", "2 lines, count shown", `${repeated.length},${repeated[0].includes("39 times")},${repeated[1]}`, "2,true,y: Empty sequence.");
   return tests;
@@ -229,6 +231,46 @@ function addFigureTests(tests) {
 function addEmptyExportTest(tests) {
   const none = compareFastaTexts([{ name: "a.fasta", text: ">a\nACGT\n" }, { name: "b.fasta", text: ">b\nACGT\n" }], {});
   add(tests, "No empty exports are offered", "core only", ["coreFasta", "accessoryFasta", "fileSpecificFasta"].map((k) => k in none.exports).join(), "true,false,false");
+}
+
+function addRoundTwoTests(tests) {
+  const count = (text) => { const p = parseFASTQ(text); return `${p.records.length} kept, ${p.excluded} excluded`; };
+  const short = (id) => `@${id}\nACGT\n+\nII\n`;
+  const good = "@ok\nAC\n+\nII\n";
+  add(tests, "Adjacent broken FASTQ records are each counted", "1 kept, 50 excluded", count(Array.from({ length: 50 }, (_, i) => short(`r${i}`)).join("") + good), "1 kept, 50 excluded");
+  add(tests, "Adjacent truncated and wrapped records are each counted", "1 kept, 4 excluded", count(`@a\nACGT\n+\n@b\nACGT\n@c\nAC\nGT\n+\n@I\nII\n@d\nACGT\n+\n${good}`), "1 kept, 4 excluded");
+
+  let calls = 0;
+  const failing = lazyExports({ json: () => { calls += 1; throw new RangeError("Invalid string length"); } });
+  const quiet = console.error;
+  console.error = () => {};
+  const read = [readExport(failing, "json"), readExport(failing, "json")];
+  console.error = quiet;
+  add(tests, "An oversized export gives a message and is built once", "too large, 1 build", `${read.every((r) => /too large/.test(r.error) && !("text" in r))},${calls}`, "true,1");
+
+  // Arial widths of this name sum to 222 px at 12 px, starting at x = 36.
+  const bar = (name) => keyFigure([{ name, color: "#21908C", shape: "bar" }]).width;
+  add(tests, "Standalone key holds a long upper-case name", "at least 258 px", bar("PHAGE_GENOMES_COMBINED.FASTA") >= 258, true);
+  add(tests, "Standalone key holds the widest letters", "20 W at 11.33 px each", bar("W".repeat(20)) >= 36 + 20 * 11.33, true);
+
+  const partial = runORFScout(">c\nATGAAACCCGGGCCCGGG", { minNt: 9, includePartial: true, strand: "forward" });
+  const data = orfTracks(partial.parsed.records, partial.orfs);
+  const series = orfSeries(data.tracks);
+  const map = orfFigure({ ...data, series, showKey: false }).svg;
+  const key = keyFigure(series).svg;
+  const drawn = map.match(/<rect class="orf"[^>]*height="([\d.]+)" fill="(#\w+)" (stroke="[^"]*" stroke-width="[^"]*" stroke-dasharray="[^"]*")/);
+  add(tests, "Partial ORF key matches the drawn fill and outline", "same fill, outline and height", Boolean(drawn) && key.includes(`height="${drawn[1]}" fill="${drawn[2]}"`) && key.includes(`height="${drawn[1]}" fill="none" ${drawn[3]}`), true);
+  add(tests, "Partial ORF legend text names the fill", "blue fill, black dashed outline", /Partial ORF[^;]*\(blue, black dashed outline\)/.test(legendText(series)), true);
+
+  const nRich = runQC(`>a\n${"N".repeat(10)}\n>b\n${"A".repeat(90)}\n`, { format: "FASTA", sequenceType: "DNA" }).summary;
+  add(tests, "ReadLens N is pooled over bases", "10 of 100 = 10%", nRich.nPercent, 10);
+  const noBases = runQC(">a\nGGCC\n>b\nNNNN\n", { format: "FASTA", sequenceType: "DNA" }).summary;
+  add(tests, "Records with no A, C, G or T are left out of the mean GC", "100, not 50", noBases.meanPerRecordGcPercent, 100);
+  add(tests, "Maximum percent gaps of 0 means 0", "flag", runHMMForge(">a\nMKT-AAAAAAAAAAAAAAAA\n", { maxGaps: 0 }).classifications[0].decision, "flag");
+  const two = compareFastaTexts([{ name: "alpha.fasta", text: ">a\nACGT\n" }, { name: "beta.fasta", text: ">b\nACGT\n" }], {});
+  add(tests, "SeqCompare FASTA headers name files by label", "alpha and beta", two.exports.coreFasta.split("\n")[0], ">a presence_count=2 files_present=alpha,beta counts_by_file=alpha:1,beta:1");
+  // 2 x 75.07 (G) + 131.17 (J) - 2 x 18.02 (water).
+  add(tests, "Peptide MW counts J as Leu/Ile", "245.27 Da", round2(estimateMolecularWeight("GJG")), 245.27);
 }
 
 function thrownMessage(run) {

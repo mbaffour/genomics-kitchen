@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:browser": "node tests/browser.mjs",
     "test": "node -e \"import('./src/lib/validationTests.js').then(({ runValidationTests }) => { const results = runValidationTests(); console.table(results); if (results.some((r) => !r.pass)) process.exit(1); })\""
   },
   "dependencies": {

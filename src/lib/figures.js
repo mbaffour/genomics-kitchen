@@ -24,16 +24,32 @@ const svg = (width, height, body) => ({
   svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="${FIGURE_FONT}"><rect width="${width}" height="${height}" fill="#ffffff"/>${body}</svg>`,
 });
 
+const colorName = (color) => COLOR_NAMES[color] || color;
+const describe = (s) => (s.shape === "dashed"
+  ? `${s.fills.map(colorName).join(" or ")}${s.fills.length > 1 ? " by strand" : ""}, ${colorName(s.color)} ${SHAPE_WORDS.dashed}`
+  : `${colorName(s.color)}, ${SHAPE_WORDS[s.shape]}`);
+
 export function legendText(series) {
-  return `${series.map((s) => `${s.name} (${COLOR_NAMES[s.color] || s.color}, ${SHAPE_WORDS[s.shape]})`).join("; ")}.`;
+  return `${series.map((s) => `${s.name} (${describe(s)})`).join("; ")}.`;
 }
 
 const KEY_ROW = 20;
-const keyWidth = (series) => Math.ceil(44 + Math.max(...series.map((s) => String(s.name).length)) * 7.2);
+const ORF_HEIGHT = 7;
+const outline = (color) => `stroke="${color}" stroke-width="1" stroke-dasharray="3 2"`;
+// Arial advance widths (per 1000 em) for printable ASCII, from space to "~".
+const ARIAL = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+// Deliberately generous (narrow glyphs floored, 15% spare) for machines that
+// draw a wider fallback font; anything outside ASCII counts as a full em.
+const nameWidth = (name) => [...String(name)].reduce((sum, c) => sum + Math.max(400, ARIAL[c.codePointAt(0) - 32] ?? 1000), 0) * 12 * 1.15 / 1000;
+const keyWidth = (series) => Math.ceil(44 + Math.max(...series.map((s) => nameWidth(s.name))));
 const keyHeight = (series) => series.length * KEY_ROW + 8;
 
 function swatch(s, x, y) {
-  if (s.shape === "dashed") return `<rect x="${x + 1}" y="${y + 2}" width="20" height="10" fill="none" stroke="${s.color}" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+  if (s.shape === "dashed") {
+    // The fill(s) the outlined ORFs are drawn with, under the same outline.
+    const fills = s.fills.map((fill, i) => `<rect x="${x + 1 + i * 20 / s.fills.length}" y="${y + 3}" width="${20 / s.fills.length}" height="${ORF_HEIGHT}" fill="${fill}"/>`).join("");
+    return `${fills}<rect x="${x + 1}" y="${y + 3}" width="20" height="${ORF_HEIGHT}" fill="none" ${outline(s.color)}/>`;
+  }
   if (s.shape === "bar") return `<rect x="${x + 6}" y="${y}" width="10" height="14" fill="${s.color}"/>`;
   return `<rect x="${x + 1}" y="${y + 2}" width="20" height="10" rx="2" fill="${s.color}"/>`;
 }
@@ -120,7 +136,9 @@ export function orfSeries(tracks) {
     { name: "Forward strand ORF (+), above the line", color: OKABE_ITO.blue, shape: "box" },
     { name: "Reverse strand ORF (-), below the line", color: OKABE_ITO.vermillion, shape: "box" },
   ];
-  if (tracks.some((t) => t.orfs.some((o) => o.partialStart || o.partialStop))) series.push({ name: "Partial ORF (runs off the sequence end)", color: INK, shape: "dashed" });
+  const partial = tracks.flatMap((t) => t.orfs.filter((o) => o.partialStart || o.partialStop));
+  const fills = [["+", series[0].color], ["-", series[1].color]].filter(([strand]) => partial.some((o) => o.strand === strand)).map(([, color]) => color);
+  if (partial.length) series.push({ name: "Partial ORF (runs off the sequence end)", color: INK, shape: "dashed", fills });
   return series;
 }
 
@@ -150,7 +168,7 @@ export function orfFigure({ tracks, shown, total, records, series, title = "Open
       const plus = orf.strand === "+";
       const y = plus ? axis - (frame + 1) * lane : axis + 2 + frame * lane;
       const isPartial = orf.partialStart || orf.partialStop;
-      body += `<rect class="orf" x="${num(x(orf.start - 1))}" y="${y}" width="${num(Math.max(1.5, x(orf.end) - x(orf.start - 1)))}" height="${lane - 2}" fill="${plus ? forward.color : reverse.color}"${isPartial && partial ? ` stroke="${partial.color}" stroke-dasharray="3 2"` : ""}><title>${esc(`${orf.orfId}: ${orf.start}-${orf.end} (${orf.lengthNt} nt)`)}</title></rect>`;
+      body += `<rect class="orf" x="${num(x(orf.start - 1))}" y="${y}" width="${num(Math.max(1.5, x(orf.end) - x(orf.start - 1)))}" height="${ORF_HEIGHT}" fill="${plus ? forward.color : reverse.color}"${isPartial && partial ? ` ${outline(partial.color)}` : ""}><title>${esc(`${orf.orfId}: ${orf.start}-${orf.end} (${orf.lengthNt} nt)`)}</title></rect>`;
     }
     const step = niceStep(track.length);
     const ticks = [];

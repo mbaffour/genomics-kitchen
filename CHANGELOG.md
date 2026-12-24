@@ -56,6 +56,8 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
   listed one by one (50 broken reads in a row: 50 excluded, not 1). Where the
   file no longer shows where one broken record ends and the next begins, two
   are counted as one (see 0.3.1).
+  A record cut off after its `+` line is still read as whole, as before, if the
+  next header is exactly as long as its sequence.
 - Numbers change: ReadLens GC and N are pooled over bases (a 100 kb record at
   80% GC plus three 200 nt AT records: 79.52%, was 20.00%). The per-record mean
   is shown separately.

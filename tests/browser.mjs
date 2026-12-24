@@ -103,7 +103,11 @@ async function drive() {
     await until("a message in the JSON tab", () => /too large/.test(view()?.querySelector(".alert")?.textContent));
     [...view().querySelectorAll(".export-jar")].find((b) => b.textContent.includes("Reproducibility JSON")).click();
     await until("a message by the export buttons", () => /too large/.test(view().querySelector(".export-pantry .alert")?.textContent));
-    return view().querySelector(".result-plate") ? "" : "the results were lost";
+    if (!view().querySelector(".result-plate")) return "the results were lost";
+    json.stringify = real;
+    view().querySelector("button.primary").click();
+    await until("the old message to go after a new run", () => !view().querySelector(".export-pantry .alert") && view().querySelector(".result-plate"));
+    return "";
   });
 
   await fetch("/result", { method: "POST", body: JSON.stringify(results) });
@@ -147,7 +151,7 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((r) => server.listen(Number(process.env.PORT || 0), "127.0.0.1", r));
 const profile = await mkdtemp(join(tmpdir(), "gk-browser-"));
-const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", `--user-data-dir=${profile}`, "--window-size=900,900", `http://127.0.0.1:${server.address().port}/check`], { stdio: "ignore" });
+const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`, "--window-size=900,900", `http://127.0.0.1:${server.address().port}/check`], { stdio: "ignore" });
 const failed = new Promise((_, reject) => {
   browser.on("error", reject);
   setTimeout(() => reject(new Error("The browser did not report within 90 s.")), 90000).unref();

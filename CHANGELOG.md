@@ -9,6 +9,14 @@ Third and last round of the December loop (see `LOOP-2026-12.md`).
 - Numbers change: ReadLens `gcPercent` and `meanPerRecordGcPercent` are n/a
   (`null` in JSON) when no record has an A, C, G, T or U, and `nPercent` is n/a
   when there are no bases at all. A file of `NNNNNN` showed GC 0%.
+- Numbers change: the broken FASTQ record count. A header on its own after a
+  read with a short quality, or a header with a space after a read with no
+  quality, is now its own broken record (2 excluded, was 1). A quality line
+  starting with `@` under a missing `+` line is no longer counted as a second
+  record (1 excluded, was 2). Kept reads and their statistics do not change.
+  Still counted as one: a header without spaces on its own after a read with no
+  quality, and a record without its `@` straight after a record that is cut
+  short. The warning now says that such records can be counted as one.
 
 ## 0.3.0
 
@@ -30,8 +38,10 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
   of 0 or blank is refused (it silently meant 90).
 - Numbers change: a blank line in a FASTQ no longer creates or corrupts reads
   (3 Q40 reads plus a blank line: 3 reads, mean Q 40; was 4 reads, mean Q 30).
-  Broken records are left out of statistics and exports, and each one is
-  counted and listed (50 broken reads in a row: 50 excluded, not 1).
+  Broken records are left out of statistics and exports, and counted and
+  listed one by one (50 broken reads in a row: 50 excluded, not 1). Where the
+  file no longer shows where one broken record ends and the next begins, two
+  are counted as one (see 0.3.1).
 - Numbers change: ReadLens GC and N are pooled over bases (a 100 kb record at
   80% GC plus three 200 nt AT records: 79.52%, was 20.00%). The per-record mean
   is shown separately.

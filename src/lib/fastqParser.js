@@ -3,18 +3,22 @@ import { assertReadableText } from "./inputCheck.js";
 // Where the broken record starting at `from` ends, and what is wrong with it.
 // Sequence lines never start with "@", quality lines can; so after the "+" line,
 // quality is consumed by length unless an "@" line plainly opens a new record.
+// Quality strings have no spaces, and a one-line sequence has one quality line.
 function readBroken(lines, from, to) {
   const opensRecord = (i) => lines[i].startsWith("@")
-    && (lines[i + 2]?.startsWith("+") || /^[ACGTUNacgtun]+$/.test(lines[i + 1] ?? ""));
+    && (/\s\S/.test(lines[i]) || lines[i + 2]?.startsWith("+") || /^[ACGTUNacgtun]+$/.test(lines[i + 1] ?? ""));
   let plus = from + 1;
   let length = 0;
   while (plus < to && !lines[plus].startsWith("+") && !lines[plus].startsWith("@")) length += lines[plus++].length;
   let end = plus;
+  // With the "+" line missing, an "@" line as long as the one sequence line is its quality.
+  if (plus === from + 2 && plus < to && lines[plus].startsWith("@") && lines[plus].length === length && !opensRecord(plus)) end = plus + 1;
   let quality = 0;
   if (plus < to && lines[plus].startsWith("+")) {
     end = plus + 1;
     let got = 0;
-    while (end < to && (quality === 0 || got < length) && !opensRecord(end)) {
+    while (end < to && (quality === 0 || got < length) && !opensRecord(end)
+      && !(got > 0 && plus - from === 2 && lines[end].startsWith("@"))) {
       got += lines[end++].length;
       quality += 1;
     }
@@ -82,7 +86,7 @@ export function parseFASTQ(text = "") {
   if (lowestCode >= 64 && highestCode > 74) {
     warnings.push("Quality characters suggest an old Phred+64 encoding. Values here are read as Phred+33 and would be 31 too high; nothing was converted.");
   }
-  if (excluded) warnings.unshift(`${excluded} broken FASTQ record(s) excluded from statistics and exports.`);
+  if (excluded) warnings.unshift(`${excluded} broken FASTQ record(s) excluded from statistics and exports. Broken records that run into each other can be counted as one.`);
   if (!records.length) warnings.push("No FASTQ records were detected.");
   return { records, warnings, excluded };
 }

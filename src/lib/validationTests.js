@@ -89,6 +89,12 @@ export function runValidationTests() {
   const codons = { ...base2, startCodons: ["ATG", "GTG", "TTG"] };
   add(tests, "A setting typed or ticked back is not a change", "same, same", `${same({ minNt: "90" })},${same({ startCodons: ["GTG", "TTG", "ATG"] }, codons)}`, "true,true");
   add(tests, "A changed or blanked setting is a change", "all differ", [same({ minNt: "99" }), same({ minNt: "" }), same({ minNt: 0 }, { ...base2, minNt: "" }), same({ caseSensitive: true }), same({ startCodons: ["GTG"] }), same({ renamePrefix: "rep" })].join(), "false,false,false,false,false,false");
+  const tally = (text) => { const p = parseFASTQ(`${text}@ok\nAC\n+\nII\n`); return `${p.excluded},${p.records.length}`; };
+  add(tests, "A header alone after a short quality is its own broken record", "2 excluded", tally("@a\nACGTACGTAC\n+\nIIIII\n@b\n"), "2,1");
+  add(tests, "A header with a space is not taken for a missing quality", "2 excluded", tally("@a\nACGTACGTAC\n+\n@b 1:N:0:ACGT\n"), "2,1");
+  add(tests, "A short quality starting with @ is not a record of its own", "2 excluded", tally("@a\nACGTACGTAC\n+\n@IIII\n@b\nACGT\n+\nII\n"), "2,1");
+  add(tests, "A blank line before a quality starting with @ adds no record", "1 excluded", tally("@a\nACGT\n+\n\n@III\n"), "1,1");
+  add(tests, "A quality starting with @ after a missing + line is not a record", "1 excluded", tally("@a\nACGT\n@III\n"), "1,1");
   const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
   add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
   // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.

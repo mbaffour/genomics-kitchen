@@ -1,9 +1,10 @@
-import { useState } from "react";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
 import ResultPlate from "../components/ResultPlate.jsx";
-import WarningPanel from "../components/WarningPanel.jsx";
+import WarningPanel, { Alerts } from "../components/WarningPanel.jsx";
+import RunBar from "../components/RunBar.jsx";
+import { useTool } from "../components/useTool.js";
 import ExportPantry from "../components/ExportPantry.jsx";
 import MethodRecipeCard from "../components/MethodRecipeCard.jsx";
 import DataTable from "../components/DataTable.jsx";
@@ -18,20 +19,23 @@ import { runQC } from "../lib/qcEngine.js";
 import { sampleFiles } from "../lib/demoData.js";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 
+const defaults = { format: "Auto", sequenceType: "Auto", lowQualityThreshold: 20, nThreshold: 5, minLength: 0, caseSensitive: false, reverseComplement: false };
+
 export default function ReadLens({ setPage }) {
-  const [input, setInput] = useState({ name: "", text: "" });
-  const [settings, setSettings] = useState({ format: "Auto", sequenceType: "Auto", lowQualityThreshold: 20, nThreshold: 5, minLength: 0, caseSensitive: false, reverseComplement: false });
-  const [result, setResult] = useState(null);
-  const { updateWorkspace } = useWorkspace();
-  const set = (patch) => setSettings((old) => ({ ...old, ...patch }));
-  function run() {
-    const out = runQC(input.text, settings);
-    setResult({ ...out, fileName: input.name || "input" });
-    updateWorkspace({ currentFileName: input.name, currentSequenceType: out.sequenceType, lastReport: out.exports.report });
+  const { input, setInput, settings, set, run, status, start, clear, stale } = useTool("ReadLens", {
+    empty: { name: "", text: "" },
+    defaults,
+    engine: (file, s) => runQC(file.text, s, { fileName: file.name }),
+  });
+  const { send } = useWorkspace();
+  const result = run?.out;
+  function sendToSieve() {
+    send("SeqSieve", { ...run.input, from: "ReadLens" });
+    setPage("SeqSieve");
   }
   return (
     <KitchenBench title="ReadLens" kitchenTitle="Sequence Quality Control" subtitle="FASTA/FASTQ quality inspection for sequence length, composition, duplication, and parser warnings." icon={<QualityTastingIcon />}>
-      <IngredientDropzone fileName={input.name} text={input.text} onLoad={setInput} onSample={() => setInput(sampleFiles.ReadLens)} onClear={() => { setInput({ name: "", text: "" }); setResult(null); }} />
+      <IngredientDropzone input={input} onLoad={setInput} onSample={() => setInput(sampleFiles.ReadLens)} onClear={clear} />
       <RecipeControls>
         <Field label="Format"><select value={settings.format} onChange={(e) => set({ format: e.target.value })}><option>Auto</option><option>FASTA</option><option>FASTQ</option></select></Field>
         <Field label="Sequence type"><select value={settings.sequenceType} onChange={(e) => set({ sequenceType: e.target.value })}><option>Auto</option><option>DNA</option><option>RNA</option><option>Protein</option></select></Field>
@@ -41,8 +45,20 @@ export default function ReadLens({ setPage }) {
         <Field label="Case-sensitive duplicate check"><input type="checkbox" checked={settings.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /></Field>
         <Field label="Reverse-complement duplicate estimate"><input type="checkbox" checked={settings.reverseComplement} onChange={(e) => set({ reverseComplement: e.target.checked })} /></Field>
       </RecipeControls>
-      <button className="button primary run-button" disabled={!input.text} onClick={run}>Inspect quality</button>
-      {result && <><ResultPlate summary={result.summary} /><ChartPanel charts={result.charts} sequenceType={result.sequenceType} format={result.format} fileName={result.fileName} /><DataTable rows={result.recordMetrics} caption="Per-sequence QC metrics (length in bp/aa, GC %, N %, mean Phred quality)" csvName="readlens_record_metrics" /><DataTable rows={result.duplicates} caption="Exact duplicate sequence groups" csvName="readlens_duplicates" /><WarningPanel warnings={result.warnings} /><MethodRecipeCard methods={result.methods} settings={settings} /><ExportPantry tool="readlens" exports={result.exports} /><button className="button secondary" onClick={() => setPage("SeqSieve")}>Send to SeqSieve</button></>}
+      <RunBar label="Inspect quality" hint="Load a file or the sample data first." disabled={!input.text} status={status} stale={stale} onRun={start} />
+      {result && <div className={stale ? "results stale" : "results"}>
+        <Alerts alerts={result.alerts} />
+        <p className="table-note">Detected: {result.format}, {result.sequenceType}. If the type is wrong, set it under Sequence type and run again.</p>
+        <ResultPlate summary={result.summary} />
+        <ChartPanel charts={result.charts} sequenceType={result.sequenceType} format={result.format} fileName={run.input.name || "input"} />
+        <DataTable rows={result.recordMetrics} caption="Per-sequence QC metrics (length in bp/aa, GC %, N %, mean Phred quality)" csvName="readlens_record_metrics" />
+        <DataTable rows={result.duplicates} caption="Exact duplicate sequence groups" csvName="readlens_duplicates" />
+        <DataTable rows={result.invalidRows} caption="Records with characters that are invalid for the sequence type" csvName="readlens_invalid_characters" />
+        <WarningPanel warnings={result.warnings} caveats={result.caveats} />
+        <MethodRecipeCard methods={result.methods} settings={run.settings} />
+        <ExportPantry tool="readlens" inputName={run.input.name} exports={result.exports} />
+        <button className="button secondary" onClick={sendToSieve}>Send this input to SeqSieve</button>
+      </div>}
       <HelpDrawer><p>Duplicate reads are a signal to interpret, not an automatic failure. Protein inputs skip GC/N as biological metrics.</p></HelpDrawer>
     </KitchenBench>
   );

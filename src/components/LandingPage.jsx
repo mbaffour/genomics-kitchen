@@ -1,4 +1,6 @@
 import ToolCard from "./ToolCard.jsx";
+import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { sampleFiles } from "../lib/demoData.js";
 
 const tools = [
   ["SeqSieve", "Exact Deduplication", "Collapse exact FASTA/FASTQ duplicates while preserving counts, mappings, and representative records."],
@@ -9,6 +11,8 @@ const tools = [
 ];
 
 export default function LandingPage({ setPage }) {
+  const { send } = useWorkspace();
+  const trySample = () => { send("ReadLens", sampleFiles.ReadLens); setPage("ReadLens"); };
   const heroImage = `${import.meta.env.BASE_URL}graphics/molecular-kitchen-hero.png`;
   return (
     <div className="landing">
@@ -20,7 +24,7 @@ export default function LandingPage({ setPage }) {
           <p className="privacy-badge">Local-only processing. No sequence data are uploaded.</p>
           <div className="hero-actions">
             <button className="button primary" onClick={() => setPage("SeqSieve")}>Start with SeqSieve</button>
-            <button className="button secondary" onClick={() => setPage("ReadLens")}>Try sample data</button>
+            <button className="button secondary" onClick={trySample}>Try sample data</button>
             <button className="button ghost" onClick={() => setPage("Validation")}>Run validation tests</button>
           </div>
           <div className="hero-actions support-actions">

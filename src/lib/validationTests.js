@@ -9,6 +9,7 @@ import { lengthFences, runHMMForge } from "./hmmPrepEngine.js";
 import { runORFScout } from "./orfEngine.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
+import { groupWarnings } from "./warnings.js";
 import { histogramFigure, keyFigure, legendText, orfFigure, orfSeries, orfTracks } from "./figures.js";
 
 export function runValidationTests() {
@@ -70,6 +71,8 @@ export function runValidationTests() {
   addOrfTests(tests);
   addMetricTests(tests);
   addFigureTests(tests);
+  const repeated = groupWarnings(Array.from({ length: 39 }, (_, i) => `x: Duplicate ID also seen at record ${i + 1}`).concat("y: Empty sequence."));
+  add(tests, "Repeated warnings are grouped", "2 lines, count shown", `${repeated.length},${repeated[0].includes("39 times")},${repeated[1]}`, "2,true,y: Empty sequence.");
   return tests;
 }
 
@@ -205,6 +208,8 @@ function addFigureTests(tests) {
     const barsFollow = draw(series, false).includes(`class="bar"`) && draw(series, false).includes(`fill="${color}"`);
     add(tests, `Legend key follows ${word}`, "bars, standalone key, placed key and text agree", `${barsFollow},${embedded !== "" && embedded === standalone},${standalone.includes(color)},${legendText(series)}`, `true,true,true,${name} (${word}, bars).`);
   }
+  const hostile = draw([{ name: '<img src=x onerror="a()">', color: "#21908C", shape: "bar" }], true);
+  add(tests, "File names are escaped in figures", "no live markup", !hostile.includes("<img") && hostile.includes("&lt;img"), true);
   add(tests, "Key is off the figure until asked", "no key group", keyOf(draw([{ name: "x", color: "#21908C", shape: "bar" }], false)), "");
   const markup = draw([{ name: "x", color: "#21908C", shape: "bar" }], false);
   add(tests, "Exported figure is readable on white", "white ground, dark title, anchored labels", `${markup.includes('fill="#ffffff"')},${/fill="#111827"[^>]*>Lengths</.test(markup)},${[...markup.matchAll(/<text[^>]*>/g)].every((m) => m[0].includes("text-anchor="))}`, "true,true,true");

@@ -69,7 +69,9 @@ export function histogramFigure({ bins, title, xLabel, yLabel = "Count", series,
   bins.forEach((b, i) => {
     const h = (b.count / maxCount) * plotH;
     const range = b.start === b.end ? tickLabel(b.start) : `${tickLabel(b.start)} to ${tickLabel(b.end)}`;
-    body += `<rect class="bar" x="${num(margin.left + i * barW + 1)}" y="${num(base - h)}" width="${num(Math.max(1, barW - 2))}" height="${num(h)}" fill="${bar.color}"><title>${esc(`${range}: ${b.count}`)}</title></rect>`;
+    // A lone bin is drawn narrow, so it reads as a bar and not as a filled panel.
+    const drawn = bins.length === 1 ? barW * 0.3 : Math.max(1, barW - 2);
+    body += `<rect class="bar" x="${num(margin.left + i * barW + (barW - drawn) / 2)}" y="${num(base - h)}" width="${num(drawn)}" height="${num(h)}" fill="${bar.color}"><title>${esc(`${range}: ${b.count}`)}</title></rect>`;
   });
   body += `<path d="M${margin.left} ${margin.top}V${base}H${margin.left + plotW}" fill="none" stroke="${INK}" stroke-width="1.25"/>`;
   // Ticks sit on bin edges; a single bin, or bins one unit wide, are labelled by value at the centre.

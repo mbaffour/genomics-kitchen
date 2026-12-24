@@ -1,18 +1,27 @@
 import { downloadTextFile, timestampedFilename } from "../lib/exporters.js";
+import { fileStem } from "../lib/labels.js";
 import IngredientJar from "./IngredientJar.jsx";
 
-export default function ExportPantry({ tool, exports = {} }) {
+const LABELS = {
+  fasta: "Deduplicated FASTA", fastq: "Deduplicated FASTQ", mappingTsv: "Mapping table (TSV)", groupsTsv: "Duplicate groups (TSV)", countsTsv: "Counts (TSV)",
+  metricsTsv: "Per-record metrics (TSV)", duplicateTsv: "Duplicates (TSV)", invalidTsv: "Invalid characters (TSV)", warningsTsv: "Warnings (TSV)",
+  coreFasta: "Core FASTA", accessoryFasta: "Accessory FASTA", fileSpecificFasta: "File-specific FASTA", presenceTsv: "Presence/absence matrix (TSV)", pairwiseTsv: "Pairwise overlap (TSV)", summaryReport: "Summary report (TXT)",
+  nucleotideFasta: "ORF nucleotide FASTA", proteinFasta: "ORF protein FASTA", tableTsv: "ORF table (TSV)", translationFasta: "Six-frame translations (FASTA)",
+  cleanedFasta: "Cleaned FASTA", removedFasta: "Removed records (FASTA)", flaggedFasta: "Flagged records (FASTA)", qcTsv: "Per-protein QC (TSV)", commands: "Command recipe (shell)",
+  report: "Report (TXT)", json: "Reproducibility JSON",
+};
+const extensionOf = (key) => (key === "json" ? "json" : /Tsv$/.test(key) ? "tsv" : key === "commands" ? "sh" : /fastq$/i.test(key) ? "fastq" : /fasta$/i.test(key) ? "fasta" : "txt");
+
+export default function ExportPantry({ tool, inputName = "", exports = {} }) {
   // Keys only: each export is built when its button is pressed.
   const entries = Object.keys(exports);
   if (!entries.length) return null;
+  const input = inputName ? `${fileStem(inputName)}_` : "";
   return (
     <section className="panel export-pantry">
       <p className="panel-kicker">Export Results</p>
       <div className="jar-grid">
-        {entries.map((key) => {
-          const ext = key.toLowerCase().includes("json") ? "json" : key.toLowerCase().includes("tsv") ? "tsv" : key.toLowerCase().includes("commands") ? "sh" : key.toLowerCase().includes("fastq") ? "fastq" : key.toLowerCase().includes("fasta") ? "fasta" : "txt";
-          return <IngredientJar key={key} label={key} onClick={() => downloadTextFile(timestampedFilename(`genomics-kitchen_${tool}_${key}`, ext), exports[key])} />;
-        })}
+        {entries.map((key) => <IngredientJar key={key} label={LABELS[key] || key} onClick={() => downloadTextFile(timestampedFilename(`genomics-kitchen_${tool}_${input}${key}`, extensionOf(key)), exports[key])} />)}
       </div>
     </section>
   );

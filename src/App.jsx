@@ -10,36 +10,51 @@ import ORFScout from "./tools/ORFScout.jsx";
 import HMMForge from "./tools/HMMForge.jsx";
 import { WorkspaceProvider } from "./context/WorkspaceContext.jsx";
 
+const TOOLS = { SeqSieve, ReadLens, SeqCompare, ORFScout, HMMForge };
+const PAGES = ["Home", ...Object.keys(TOOLS), "Validation", "Blog", "About"];
+
+function pageFromHash() {
+  let name = location.hash.replace(/^#/, "");
+  try { name = decodeURIComponent(name); } catch { return "Home"; }
+  if (name.toLowerCase() === "taste tests") return "Validation";
+  return PAGES.find((page) => page.toLowerCase() === name.toLowerCase()) || "Home";
+}
+
+function storedTheme() {
+  try { return localStorage.getItem("gk-theme") === "light" ? "light" : "dark"; } catch { return "dark"; }
+}
+
 export default function App() {
-  const [page, setPage] = useState(() => normalizePage(decodeURIComponent(location.hash.replace(/^#/, "")) || "Home"));
-  const [theme, setTheme] = useState("dark");
+  const [page, setPage] = useState(pageFromHash);
+  // A tool stays mounted once opened, so its input and results survive a page switch.
+  const [opened, setOpened] = useState([]);
+  const [theme, setTheme] = useState(storedTheme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("gk-theme", theme); } catch { /* private mode: not remembered */ }
   }, [theme]);
   useEffect(() => {
-    location.hash = encodeURIComponent(page);
+    const follow = () => setPage(pageFromHash());
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
+  useEffect(() => {
+    if (pageFromHash() !== page) location.hash = page;
+    if (TOOLS[page]) setOpened((old) => (old.includes(page) ? old : [...old, page]));
+    window.scrollTo(0, 0);
   }, [page]);
-  const props = { setPage };
+  const mounted = TOOLS[page] && !opened.includes(page) ? [...opened, page] : opened;
   return (
     <WorkspaceProvider>
       <KitchenShell page={page} setPage={setPage} theme={theme} setTheme={setTheme}>
         {page === "Home" && <LandingPage setPage={setPage} />}
-        {page === "SeqSieve" && <SeqSieve {...props} />}
-        {page === "ReadLens" && <ReadLens {...props} />}
-        {page === "SeqCompare" && <SeqCompare {...props} />}
-        {page === "ORFScout" && <ORFScout {...props} />}
-        {page === "HMMForge" && <HMMForge {...props} />}
+        {mounted.map((name) => { const Tool = TOOLS[name]; return <div key={name} hidden={page !== name}><Tool setPage={setPage} /></div>; })}
         {page === "Validation" && <TasteTestsPage />}
         {page === "Blog" && <BlogPage />}
         {page === "About" && <About />}
       </KitchenShell>
     </WorkspaceProvider>
   );
-}
-
-function normalizePage(page) {
-  if (page === "Taste Tests") return "Validation";
-  return page;
 }
 
 function About() {

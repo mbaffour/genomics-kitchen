@@ -1,4 +1,4 @@
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.3.1";
 
 const yesNo = (value) => (value ? "on" : "off");
 const normalisation = (s) => `case-sensitive ${yesNo(s.caseSensitive)}, whitespace removal ${yesNo(s.removeWhitespace ?? true)}, gap removal ${yesNo(s.removeGaps)}, reverse-complement matching ${yesNo(s.reverseComplement)}`;

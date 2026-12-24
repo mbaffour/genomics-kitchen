@@ -18,6 +18,17 @@ Third and last round of the December loop (see `LOOP-2026-12.md`).
   quality, and a record without its `@` straight after a record that is cut
   short. The warning now says that such records can be counted as one.
 
+### Fixed
+
+- Grouped SeqCompare warnings name the file and record, and records whose IDs
+  differ by letters are grouped.
+- The ReadLens methods text states the Q threshold used (20) when the field is
+  left blank.
+- Putting a setting back to what the run used no longer leaves the results
+  marked as out of date.
+- The in-app Blog page no longer promises a SeqCompare "subset" report.
+- The browser check no longer fails at random on a busy machine.
+
 ## 0.3.0
 
 Improvement loop, December 2026 (see `LOOP-2026-12.md`).

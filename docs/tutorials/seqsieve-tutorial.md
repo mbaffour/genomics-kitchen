@@ -18,7 +18,7 @@ Mapping rows preserve original IDs, headers, representative IDs, group IDs, sequ
 
 ## Methods Sentence
 
-Exact duplicate sequences were collapsed using SeqSieve in Genomics Kitchen v0.3.0, preserving original identifiers, representative mappings, counts, settings, and warnings.
+Exact duplicate sequences were collapsed using SeqSieve in Genomics Kitchen v0.3.1, preserving original identifiers, representative mappings, counts, settings, and warnings.
 
 ## Common Mistakes
 

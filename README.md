@@ -72,7 +72,7 @@ See `docs/tutorials/` for tool-specific tutorials and workflow guides.
 
 ## Methods Language
 
-Example: “Multiple FASTA sequence sets were compared using SeqCompare within Genomics Kitchen v0.3.0. Sequences were compared by exact normalized sequence identity. Core sequences were defined as comparison keys present in all uploaded files, accessory sequences as keys present in at least two but not all files, and file-specific sequences as keys present in only one file. Original identifiers, file membership patterns, and per-file counts were preserved in exported tables.”
+Example: “Multiple FASTA sequence sets were compared using SeqCompare within Genomics Kitchen v0.3.1. Sequences were compared by exact normalized sequence identity. Core sequences were defined as comparison keys present in all uploaded files, accessory sequences as keys present in at least two but not all files, and file-specific sequences as keys present in only one file. Original identifiers, file membership patterns, and per-file counts were preserved in exported tables.”
 
 ## Browser Limitations
 

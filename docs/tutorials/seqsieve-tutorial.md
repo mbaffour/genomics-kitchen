@@ -5,11 +5,11 @@ SeqSieve performs exact deduplication by sequence content, parsed ID, or full re
 ## Steps
 
 1. Open SeqSieve.
-2. Upload FASTA or FASTQ.
+2. Choose, drop or paste a FASTA or FASTQ file.
 3. Choose format and sequence type, or leave Auto.
 4. Select deduplication mode.
 5. Choose case, whitespace, gap, reverse-complement, and representative settings.
-6. Run Sift Sequences.
+6. Click Deduplicate sequences.
 7. Export deduplicated sequence files, mapping TSV, duplicate groups, counts, report, and JSON.
 
 ## Outputs
@@ -18,7 +18,7 @@ Mapping rows preserve original IDs, headers, representative IDs, group IDs, sequ
 
 ## Methods Sentence
 
-Exact duplicate sequences were collapsed using SeqSieve in Genomics Kitchen v0.1.0, preserving original identifiers, representative mappings, counts, settings, and warnings.
+Exact duplicate sequences were collapsed using SeqSieve in Genomics Kitchen v0.3.0, preserving original identifiers, representative mappings, counts, settings, and warnings.
 
 ## Common Mistakes
 

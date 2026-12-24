@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.3.0
+
+Improvement loop, December 2026 (see `LOOP-2026-12.md`).
+
+### Numbers change
+
+- Numbers change: ORFScout `length_aa` no longer counts the stop codon.
+  `ATGAAACCCTAA` is 3 aa (was 4); every complete ORF drops by 1.
+- Numbers change: a GTG or TTG start is translated as M in start-to-stop mode
+  (`GTGAAACCCTAA` gives `MKP`, was `VKP`).
+- Numbers change: partial ORFs. `partial_start` now means the ORF runs off the
+  5' edge without a start, and such ORFs are now reported when partial ORFs are
+  on. 3' partials end on a whole codon and report no out-of-frame stop.
+  Stop-to-stop edge intervals are left out when partial ORFs are off.
+- Numbers change: ORF coordinates count every character of the sequence, so
+  `AC--GT--CCATGAAACCCTAACC` reports 11-22 (was 7-18).
+- Numbers change: six-frame translation mode calls no ORFs. A minimum ORF length
+  of 0 or blank is refused (it silently meant 90).
+- Numbers change: a blank line in a FASTQ no longer creates or corrupts reads
+  (3 Q40 reads plus a blank line: 3 reads, mean Q 40; was 4 reads, mean Q 30).
+  Broken records are left out of statistics and exports and counted.
+- Numbers change: ReadLens GC and N are pooled over bases (a 100 kb record at
+  80% GC plus three 200 nt AT records: 79.52%, was 20.00%). The per-record mean
+  is shown separately.
+- Numbers change: length histograms use whole-number bins (100 reads of 150 nt:
+  one bin, was 12 bins up to 162); all-equal GC or quality values give one bin.
+- Numbers change: ReadLens now applies the N-content and minimum-length warning
+  limits, and reverse-complement duplicate matching.
+- Numbers change: SeqCompare pairwise counts use the full keys, not a 32-bit
+  hash (two colliding 30-mers: 0 shared, Jaccard 0; was 1 and 1). `key_id` is
+  now sequential; the hash is in `key_hash`. Two files with one name get two
+  columns. FASTA headers name files by label, not `file_1`.
+- Numbers change: HMMForge length outliers use Q1 - 1.5 IQR and Q3 + 1.5 IQR,
+  at least 5% of the median from it (was median +/- 1.5 IQR). Lengths 299 to 302
+  among 300s are no longer dropped. Maximum percent X or gaps of 0 means 0.
+- Numbers change: peptide mass is blank when X, B or Z is present (`GXG` was
+  132.12, the mass of `GG`); U and O are counted.
+- Numbers change: sequence type is decided by proportion (5,000 nt plus one X is
+  DNA, was Protein; `MKRSTVDGHNAY` is Protein, was DNA).
+- Numbers change: digits and spaces inside FASTA sequence lines are not counted.
+
+### Added
+
+- Legend keys for every figure: standalone key (SVG, PNG), key placed on the
+  figure, and legend text.
+- ORF map as an exportable figure with one track per record and position ticks.
+- Drag and drop, paste box, busy and failed states, stale-result notice.
+- "Send to" buttons now deliver the output; tools keep their input and results
+  while you move between pages; browser Back and links work.
+- HMMForge option to remove alignment gaps. ReadLens invalid-character table.
+
+### Fixed
+
+- SeqSieve and ORFScout no longer crash on very large inputs.
+- Figures export readably on white in either theme.
+- Exports end with a newline and are built only when downloaded.
+- Plain messages for gzip files, FASTQ given to a FASTA tool, and protein or
+  nucleotide input to the wrong tool. ORFScout accepts RNA.
+- Phone and 1280x800 layout; the Workflow panel no longer covers buttons.
+- Reports and methods text describe the actual input and settings.
+- Removed SeqCompare settings that did nothing (minimum file presence,
+  representative source).
+
 ## 0.2.0
 
 Fixes from the 2026-09 audit (see `AUDIT-2026-09.md`).

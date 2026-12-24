@@ -9,7 +9,7 @@ import { max } from "./statsUtils.js";
 
 export function runDedupe(text, settings = {}, meta = {}) {
   assertReadableText(text);
-  const format = settings.format === "FASTQ" || (settings.format === "Auto" && /^@/.test(text.trim())) ? "FASTQ" : "FASTA";
+  const format = settings.format === "FASTQ" || ((settings.format || "Auto") === "Auto" && /^\s*@/.test(text.trim())) ? "FASTQ" : "FASTA";
   if (format === "FASTA") assertNotFASTQ(text, "With Format set to FASTA, SeqSieve");
   const parsed = format === "FASTQ" ? parseFASTQ(text) : parseFASTA(text);
   const sequenceType = settings.sequenceType === "Auto" || !settings.sequenceType ? detectSequenceType(parsed.records) : settings.sequenceType;

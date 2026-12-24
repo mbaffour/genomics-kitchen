@@ -1,11 +1,11 @@
 import { parseFASTA } from "./fastaParser.js";
 import { parseFASTQ } from "./fastqParser.js";
-import { calculateLengthStats, estimateMolecularWeight, PROTEIN_ALPHABET, reverseComplement, translateDNA, findORFs, validateAlphabet } from "./sequenceUtils.js";
-import { min as statsMin, max as statsMax } from "./statsUtils.js";
+import { aminoAcidComposition, calculateLengthStats, detectLowComplexityRegions, detectSequenceType, estimateMolecularWeight, PROTEIN_ALPHABET, reverseComplement, translateDNA, findORFs, validateAlphabet } from "./sequenceUtils.js";
+import { histogram, min as statsMin, max as statsMax } from "./statsUtils.js";
 import { runDedupe } from "./dedupeEngine.js";
 import { runQC } from "./qcEngine.js";
 import { compareFastaTexts } from "./compareEngine.js";
-import { runHMMForge } from "./hmmPrepEngine.js";
+import { lengthFences, runHMMForge } from "./hmmPrepEngine.js";
 import { runORFScout } from "./orfEngine.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
@@ -67,6 +67,7 @@ export function runValidationTests() {
   addParserTests(tests);
   addScaleAndCompareTests(tests);
   addOrfTests(tests);
+  addMetricTests(tests);
   return tests;
 }
 
@@ -142,6 +143,53 @@ function addOrfTests(tests) {
   const rna = runORFScout(">x\nAUGAAACCCUAA", { minNt: 9, strand: "forward" });
   add(tests, "RNA is accepted by ORFScout", "one ORF, no warning", `${rna.orfs.length},${rna.warnings.length}`, "1,0");
   add(tests, "Empty record is warned once", "1", runORFScout(">x\n", {}).warnings.length, 1);
+}
+
+function addMetricTests(tests) {
+  // 100,000 nt at 80% GC and three 200-nt AT records: pooled 79.52%, not 20%.
+  const mixed = `>big\n${"GCGCA".repeat(20000)}\n>a\n${"AT".repeat(100)}\n>b\n${"TA".repeat(100)}\n>c\n${"AT".repeat(100)}\n`;
+  const qc = runQC(mixed, { format: "FASTA" }).summary;
+  add(tests, "ReadLens GC is pooled over bases", "79.52 pooled, 20 per-record mean", `${qc.gcPercent.toFixed(2)},${qc.meanPerRecordGcPercent}`, "79.52,20");
+  const flagged = runQC(">a\nACGTNNNNNN\n>b\nACGTJJ1!ACGTACGT\n", { format: "FASTA", sequenceType: "DNA", minLength: 12, nThreshold: 50 });
+  add(tests, "ReadLens length and N limits are applied", "1 short, 1 high-N", `${flagged.warnings.filter((w) => /shorter than|more than 50% N/.test(w)).length},${flagged.recordMetrics[0].warnings}`, "2,shorter than 12; N above 50%");
+  add(tests, "ReadLens reports invalid characters", "1 record, table export", `${flagged.summary.invalidCharacterRecords},${flagged.exports.invalidTsv.includes("J!")},${flagged.warnings.some((w) => w.includes("invalid character"))}`, "1,true,true");
+  const pair = ">a\nAAAC\n>b\nGTTT\n";
+  add(tests, "ReadLens reverse-complement duplicates", "0 without, 1 with", [false, true].map((reverseComplement) => runQC(pair, { format: "FASTA", sequenceType: "DNA", reverseComplement }).summary.duplicateSequenceGroups).join(), "0,1");
+  const old = runQC("@r\nACGT\n+\nhhhh\n", {});
+  add(tests, "Phred+64 is warned, not converted", "warning, mean Q 71", `${old.warnings.some((w) => w.includes("Phred+64"))},${old.summary.meanReadQuality}`, "true,71");
+
+  const lengths150 = runQC(Array.from({ length: 100 }, (_, i) => `>r${i}\n${"A".repeat(150)}`).join("\n"), {}).charts.lengthHistogram;
+  add(tests, "Equal lengths give one bin", "150-150: 100", lengths150.map((b) => `${b.start}-${b.end}: ${b.count}`).join(), "150-150: 100");
+  const spread = histogram(Array.from({ length: 21 }, (_, i) => 100 + i), 12, { integer: true });
+  add(tests, "Length bins are whole numbers", "11 bins of width 2", `${spread.length},${spread.every((b) => Number.isInteger(b.start) && b.end === b.start + 1)},${spread[0].count}`, "11,true,2");
+
+  add(tests, "One stray X stays DNA", "DNA", detectSequenceType([{ sequence: `${"ACGT".repeat(1250)}X` }]), "DNA");
+  add(tests, "Short peptide with DNA-like letters", "Protein", detectSequenceType([{ sequence: "MKRSTVDGHNAY" }]), "Protein");
+  add(tests, "RNA detected", "RNA", detectSequenceType([{ sequence: "AUGGCUAAAUAG" }]), "RNA");
+
+  add(tests, "Unknown residues give no mass", "GXG null, GUG known", `${estimateMolecularWeight("GXG")},${round2(estimateMolecularWeight("GUG"))}`, "null,282.15");
+
+  // Tukey fences: Q1 = 120, Q3 = 180 here, so 30..270.
+  const fences = lengthFences([100, 110, 120, 130, 150, 170, 180, 190, 200]);
+  add(tests, "Length fences are Q1/Q3 -/+ 1.5 IQR", "30 to 270", `${fences.low},${fences.high}`, "30,270");
+  const family = [300, 300, 300, 300, 300, 299, 301, 302, 200].map((n, i) => `>p${i}\n${"MKVLAWYHQE".repeat(31).slice(0, n)}`).join("\n");
+  add(tests, "Near-equal lengths are not outliers", "only the 200-aa record", runHMMForge(family, { dedupe: false }).classifications.filter((c) => c.lengthOutlierStatus !== "typical").map((c) => c.originalId).join(), "p8");
+  add(tests, "Maximum percent X of 0 means 0", "flag", runHMMForge(">a\nMKXAAAAAAAAAAAAAAAAA\n", { maxX: 0 }).classifications[0].decision, "flag");
+  add(tests, "DNA given to HMMForge is called out", "alert", runHMMForge(`>a\n${"ACGT".repeat(75)}\n`, {}).alerts.some((a) => a.includes("look like DNA")), true);
+
+  let x = 7;
+  const next = () => (x = (x * 48271) % 2147483647);
+  let same = true;
+  for (let t = 0; t < 300; t += 1) {
+    const protein = Array.from({ length: next() % 80 }, () => (next() % 4 === 0 ? "AKQ"[next() % 3] : "Q")).join("");
+    const naive = [];
+    for (let i = 0; i + 12 <= protein.length; i += 1) {
+      const top = Math.max(...Object.values(aminoAcidComposition(protein.slice(i, i + 12))));
+      if (top >= 9) naive.push({ start: i + 1, end: i + 12, residueFraction: top / 12 });
+    }
+    if (JSON.stringify(naive) !== JSON.stringify(detectLowComplexityRegions(protein))) same = false;
+  }
+  add(tests, "Low-complexity windows match the direct count", "identical on 300 proteins", same, true);
 }
 
 function thrownMessage(run) {

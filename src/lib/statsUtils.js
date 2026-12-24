@@ -34,18 +34,22 @@ export function percentile(values, p) {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
 }
 
-export function histogram(values, binCount = 12) {
+// `integer` is for counts such as read lengths: bins are whole numbers wide and
+// `end` is the last value the bin holds. All-equal values give a single bin.
+export function histogram(values, binCount = 12, { integer = false } = {}) {
   if (!values.length) return [];
   const low = min(values);
   const high = max(values);
-  const width = high === low ? 1 : (high - low) / binCount;
-  const bins = Array.from({ length: binCount }, (_, i) => ({
+  if (high === low) return [{ start: low, end: low, count: values.length }];
+  const width = integer ? Math.max(1, Math.ceil((high - low + 1) / binCount)) : (high - low) / binCount;
+  const size = integer ? Math.ceil((high - low + 1) / width) : binCount;
+  const bins = Array.from({ length: size }, (_, i) => ({
     start: low + i * width,
-    end: i === binCount - 1 ? high : low + (i + 1) * width,
+    end: integer ? low + (i + 1) * width - 1 : i === size - 1 ? high : low + (i + 1) * width,
     count: 0,
   }));
   values.forEach((value) => {
-    const idx = Math.min(binCount - 1, Math.floor((value - low) / width));
+    const idx = Math.min(size - 1, Math.floor((value - low) / width));
     bins[idx].count += 1;
   });
   return bins;

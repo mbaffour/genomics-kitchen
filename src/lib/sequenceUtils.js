@@ -22,20 +22,33 @@ export function normalizeSequence(sequence = "", options = {}) {
   return value;
 }
 
+// Decided by proportions, so one stray character does not turn a genome into
+// "Protein". At least 90% A, C, G, T, U or N is nucleotide; so is a sequence
+// made only of IUPAC nucleotide codes with at least 70% of those.
 export function detectSequenceType(records = []) {
-  const joined = records.map((r) => r.sequence || "").join("").replace(/[-.\s]/g, "").slice(0, 50000).toUpperCase();
+  const joined = records.map((r) => r.sequence || "").join("").slice(0, 60000).replace(/[-.\s\d]/g, "").slice(0, 50000).toUpperCase();
   if (!joined) return "unknown";
-  const dnaLike = (joined.match(/[ACGTRYSWKMBDHVN]/g) || []).length / joined.length;
-  const rnaLike = (joined.match(/[ACGURYSWKMBDHVN]/g) || []).length / joined.length;
-  const proteinOnly = /[EFILPQXZ*]/.test(joined);
-  if (!proteinOnly && rnaLike > 0.95 && joined.includes("U") && !joined.includes("T")) return "RNA";
-  if (!proteinOnly && dnaLike > 0.95) return "DNA";
+  let core = 0;
+  let iupac = 0;
+  let t = 0;
+  let u = 0;
+  for (let i = 0; i < joined.length; i += 1) {
+    const ch = joined[i];
+    if ("ACGTUN".includes(ch)) core += 1;
+    if ("ACGTURYSWKMBDHVN".includes(ch)) iupac += 1;
+    if (ch === "T") t += 1;
+    if (ch === "U") u += 1;
+  }
+  const coreFraction = core / joined.length;
+  if (coreFraction >= 0.9 || (iupac === joined.length && coreFraction >= 0.7)) return u > t ? "RNA" : "DNA";
   return "Protein";
 }
 
 export function validateAlphabet(sequence, sequenceType = "DNA") {
   const value = String(sequence || "");
   const re = sequenceType === "RNA" ? RNA_ALPHABET : sequenceType === "Protein" ? PROTEIN_ALPHABET : DNA_ALPHABET;
+  // One whole-string test first; a test per character only when something is wrong.
+  if (re.test(value)) return { valid: true, invalidCount: 0, invalidCharacters: [] };
   const invalid = [...value.replace(/\s/g, "")].filter((ch) => !re.test(ch));
   return { valid: invalid.length === 0, invalidCount: invalid.length, invalidCharacters: [...new Set(invalid)] };
 }
@@ -61,15 +74,32 @@ export function canonicalizeForReverseComplement(sequence, sequenceType = "DNA")
   return rc < sequence ? { key: rc, orientation: "reverse_complement" } : { key: sequence, orientation: "forward" };
 }
 
+// Counts in one pass: GC bases, A/C/G/T/U bases, N, and non-gap characters.
+export function countBases(sequence) {
+  const s = String(sequence || "");
+  let gc = 0;
+  let acgt = 0;
+  let n = 0;
+  let symbols = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s.charCodeAt(i) | 32;
+    if (c === 103 || c === 99) { gc += 1; acgt += 1; }
+    else if (c === 97 || c === 116 || c === 117) acgt += 1;
+    else if (c === 110) n += 1;
+    const raw = s.charCodeAt(i);
+    if (raw !== 45 && raw !== 46 && raw !== 32 && raw !== 9) symbols += 1;
+  }
+  return { gc, acgt, n, symbols };
+}
+
 export function calculateGC(sequence) {
-  const s = String(sequence || "").toUpperCase().replace(/[^ACGTU]/g, "");
-  if (!s.length) return 0;
-  return ((s.match(/[GC]/g) || []).length / s.length) * 100;
+  const { gc, acgt } = countBases(sequence);
+  return acgt ? (gc / acgt) * 100 : 0;
 }
 
 export function calculateNContent(sequence) {
-  const s = String(sequence || "").toUpperCase().replace(/[-.\s]/g, "");
-  return s.length ? ((s.match(/N/g) || []).length / s.length) * 100 : 0;
+  const { n, symbols } = countBases(sequence);
+  return symbols ? (n / symbols) * 100 : 0;
 }
 
 export function calculateLengthStats(lengths) {
@@ -216,15 +246,20 @@ export function aminoAcidComposition(sequence) {
   return comp;
 }
 
+// Average masses of the free amino acids. U is selenocysteine, O pyrrolysine;
+// J is Leu or Ile, which have the same mass.
+const FREE_MASS = { A: 89.09, R: 174.2, N: 132.12, D: 133.1, C: 121.15, Q: 146.15, E: 147.13, G: 75.07, H: 155.16, I: 131.17, L: 131.17, J: 131.17, K: 146.19, M: 149.21, F: 165.19, P: 115.13, S: 105.09, T: 119.12, W: 204.23, Y: 181.19, V: 117.15, U: 168.05, O: 255.31 };
+const WATER = 18.02;
+
+// Residues whose mass cannot be known (X, B, Z or anything unrecognised).
+export const unknownMassResidues = (protein) => [...new Set([...String(protein || "").toUpperCase().replace(/[-.*\s]/g, "")].filter((aa) => !FREE_MASS[aa]))];
+
+// Peptide mass: the sum of free masses less one water per peptide bond.
+// null when any residue has no defined mass, rather than leaving it out.
 export function estimateMolecularWeight(protein) {
-  // `weights` holds free amino-acid masses (residue mass + one water each).
-  // Forming a peptide bond releases one water per bond, so an n-residue
-  // peptide's mass is Sum(free masses) - (n-1) * water: exactly one water
-  // lighter than the sum of its free amino acids, not zero or two.
-  const weights = { A: 89.09, R: 174.2, N: 132.12, D: 133.1, C: 121.15, Q: 146.15, E: 147.13, G: 75.07, H: 155.16, I: 131.17, L: 131.17, K: 146.19, M: 149.21, F: 165.19, P: 115.13, S: 105.09, T: 119.12, W: 204.23, Y: 181.19, V: 117.15 };
-  const WATER = 18.02;
-  const aas = [...String(protein || "").toUpperCase()].filter((aa) => weights[aa]);
-  return Math.max(0, aas.reduce((sum, aa) => sum + weights[aa], 0) - (aas.length ? (aas.length - 1) * WATER : 0));
+  if (unknownMassResidues(protein).length) return null;
+  const aas = [...String(protein || "").toUpperCase()].filter((aa) => FREE_MASS[aa]);
+  return Math.max(0, aas.reduce((sum, aa) => sum + FREE_MASS[aa], 0) - (aas.length ? (aas.length - 1) * WATER : 0));
 }
 
 // NOT an isoelectric point: there is no pKa model and no charge-vs-pH solve
@@ -239,15 +274,24 @@ export function estimateChargeIndex(protein) {
   return Math.max(3, Math.min(11, 7 + (basic - acidic) / Math.max(1, String(protein).length) * 10));
 }
 
+// Every 12-residue window in which one residue makes up at least 70%. Windows
+// overlap, so this counts windows, not regions. Counts roll along the sequence.
 export function detectLowComplexityRegions(protein) {
   const s = String(protein || "").toUpperCase();
-  const regions = [];
-  for (let i = 0; i <= s.length - 12; i += 1) {
-    const win = s.slice(i, i + 12);
-    const top = Math.max(...Object.values(aminoAcidComposition(win)));
-    if (top / 12 >= 0.7) regions.push({ start: i + 1, end: i + 12, residueFraction: top / 12 });
+  const windows = [];
+  const counts = new Map();
+  // Residues at 70% of 12 means 9 or more; only one residue can reach that.
+  let top = "";
+  for (let i = 0; i < s.length; i += 1) {
+    const entering = s[i];
+    const n = (counts.get(entering) || 0) + 1;
+    counts.set(entering, n);
+    if (i >= 12) counts.set(s[i - 12], counts.get(s[i - 12]) - 1);
+    if (n >= 9) top = entering;
+    const c = counts.get(top) || 0;
+    if (i >= 11 && c >= 9) windows.push({ start: i - 10, end: i + 1, residueFraction: c / 12 });
   }
-  return regions;
+  return windows;
 }
 
 export const detectStopCodons = (protein) => [...String(protein || "").matchAll(/\*/g)].map((m) => m.index + 1);

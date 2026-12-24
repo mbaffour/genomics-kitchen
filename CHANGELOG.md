@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+Third and last round of the December loop (see `LOOP-2026-12.md`).
+
+### Numbers change
+
+- Numbers change: ReadLens `gcPercent` and `meanPerRecordGcPercent` are n/a
+  (`null` in JSON) when no record has an A, C, G, T or U, and `nPercent` is n/a
+  when there are no bases at all. A file of `NNNNNN` showed GC 0%.
+
 ## 0.3.0
 
 Improvement loop, December 2026 (see `LOOP-2026-12.md`).

@@ -76,6 +76,11 @@ export function runValidationTests() {
   addRoundTwoTests(tests);
   const repeated = groupWarnings(Array.from({ length: 39 }, (_, i) => `x: Duplicate ID also seen at record ${i + 1}`).concat("y: Empty sequence."));
   add(tests, "Repeated warnings are grouped", "2 lines, count shown", `${repeated.length},${repeated[0].includes("39 times")},${repeated[1]}`, "2,true,y: Empty sequence.");
+  // Nothing to take a percentage of is n/a, not 0%.
+  const gcOf = (text) => { const s = runQC(text, { sequenceType: "DNA" }).summary; return `${s.gcPercent},${s.meanPerRecordGcPercent},${s.nPercent}`; };
+  add(tests, "GC of an all-N input is n/a", "GC null, null; N 100", gcOf(">a\nNNNNNN\n>b\nNN\n"), "null,null,100");
+  add(tests, "GC and N of an input without bases are n/a", "all null", gcOf(">a\n\n"), "null,null,null");
+  add(tests, "A real GC of 0% is still 0", "0, 0, 0", gcOf(">a\nAATT\n"), "0,0,0");
   const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
   add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
   // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.

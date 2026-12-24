@@ -77,9 +77,9 @@ export function runQC(text, settings = {}, meta = {}) {
     sequenceType,
     format,
     ...(nucleotide ? {
-      gcPercent: totals.acgt ? (totals.gc / totals.acgt) * 100 : 0,
-      nPercent: totals.symbols ? (totals.n / totals.symbols) * 100 : 0,
-      meanPerRecordGcPercent: mean(gcValues),
+      gcPercent: totals.acgt ? (totals.gc / totals.acgt) * 100 : null,
+      nPercent: totals.symbols ? (totals.n / totals.symbols) * 100 : null,
+      meanPerRecordGcPercent: gcValues.length ? mean(gcValues) : null,
     } : {}),
     duplicateIds: duplicateIds.length,
     duplicateSequenceGroups: duplicates.length,

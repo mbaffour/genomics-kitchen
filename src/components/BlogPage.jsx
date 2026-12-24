@@ -36,7 +36,7 @@ export default function BlogPage() {
       <section className="tool-grid blog-tool-grid">
         <BlogTool title="SeqSieve" image="seqsieve.png" text="Exact deduplication with count tables and mappings. It does not cluster similar sequences." />
         <BlogTool title="ReadLens" image="readlens.png" text="Length, composition, duplicate signals, and FASTQ Phred+33 quality checks for quick review." />
-        <BlogTool title="SeqCompare" image="seqcompare.png" text="Core, accessory, file-specific, subset, and pairwise overlap reports across multiple FASTA files." />
+        <BlogTool title="SeqCompare" image="seqcompare.png" text="Core, accessory, file-specific, and pairwise overlap reports across multiple FASTA files." />
         <BlogTool title="ORFScout" image="orfscout.png" text="Candidate ORF discovery and six-frame translation. It predicts ORFs, not annotated genes." />
         <BlogTool title="HMMForge" image="hmmforge.png" text="Protein-family cleanup, safe IDs, and external MAFFT/HMMER command recipes." />
       </section>

@@ -10,7 +10,7 @@ Files stay in the browser. There is no backend, no upload, no analytics, and no 
 
 - **SeqSieve:** exact deduplication with counts, mappings, and reports.
 - **ReadLens:** sequence QC for length, composition, FASTQ quality, duplicates, and warnings.
-- **SeqCompare:** multi-FASTA comparison for core, accessory, file-specific, subset, and pairwise overlap outputs.
+- **SeqCompare:** multi-FASTA comparison for core, accessory, file-specific, and pairwise overlap outputs.
 - **ORFScout:** candidate ORF discovery and six-frame translation.
 - **HMMForge:** protein-family cleanup and MAFFT/HMMER command recipes.
 

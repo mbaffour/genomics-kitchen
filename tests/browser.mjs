@@ -121,6 +121,14 @@ async function drive() {
     return "";
   });
 
+  await check("The Blog page promises only the SeqCompare reports there are", async () => {
+    frame.src = "about:blank";
+    await until("a blank frame", () => win().location.href === "about:blank" && !doc().querySelector("nav"));
+    frame.src = `BASE#Blog`;
+    const card = await until("the SeqCompare card", () => doc().querySelector("main").textContent.match(/Core, accessory[^.]*\./));
+    return /subset/i.test(card[0]) ? `still says "${card[0]}"` : "";
+  });
+
   await fetch("/result", { method: "POST", body: JSON.stringify(results) });
 }
 
@@ -142,7 +150,7 @@ const server = createServer(async (request, response) => {
   const path = new URL(request.url, "http://localhost").pathname;
   if (path === "/check") {
     response.writeHead(200, { "content-type": "text/html" });
-    response.end(`<!doctype html><body style="margin:0"><iframe style="width:390px;height:844px;border:0"></iframe><script>(${drive.toString().replace("`BASE#", `\`${BASE}#`)})()</script>`);
+    response.end(`<!doctype html><body style="margin:0"><iframe style="width:390px;height:844px;border:0"></iframe><script>(${drive.toString().replaceAll("`BASE#", `\`${BASE}#`)})()</script>`);
   } else if (path === "/result") {
     let body = "";
     for await (const chunk of request) body += chunk;

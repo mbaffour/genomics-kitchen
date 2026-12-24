@@ -10,6 +10,7 @@ import { runORFScout } from "./orfEngine.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
 import { groupWarnings } from "./warnings.js";
+import { sameSettings } from "./settings.js";
 import { lazyExports, readExport } from "./lazy.js";
 import { histogramFigure, keyFigure, legendText, orfFigure, orfSeries, orfTracks } from "./figures.js";
 
@@ -83,6 +84,11 @@ export function runValidationTests() {
   add(tests, "A real GC of 0% is still 0", "0, 0, 0", gcOf(">a\nAATT\n"), "0,0,0");
   const blankQ = runQC("@r\nAC\n+\n55\n", { lowQualityThreshold: "" });
   add(tests, "Blank Q threshold: methods name the value used", "Q20", `${blankQ.methods.match(/a mean below (Q\d*)/)[1]},${blankQ.summary.lowQualityReads}`, "Q20,0");
+  const base2 = { minNt: 90, startCodons: ["ATG"], caseSensitive: false, renamePrefix: "rep_" };
+  const same = (patch, from = base2) => sameSettings(from, { ...from, ...patch }, base2);
+  const codons = { ...base2, startCodons: ["ATG", "GTG", "TTG"] };
+  add(tests, "A setting typed or ticked back is not a change", "same, same", `${same({ minNt: "90" })},${same({ startCodons: ["GTG", "TTG", "ATG"] }, codons)}`, "true,true");
+  add(tests, "A changed or blanked setting is a change", "all differ", [same({ minNt: "99" }), same({ minNt: "" }), same({ minNt: 0 }, { ...base2, minNt: "" }), same({ caseSensitive: true }), same({ startCodons: ["GTG"] }), same({ renamePrefix: "rep" })].join(), "false,false,false,false,false,false");
   const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
   add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
   // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
+import { sameSettings } from "../lib/settings.js";
 
 // Input, settings and the last run of one tool. A run keeps the input and
 // settings it was made from, so results are never shown as if they were new.
@@ -59,6 +60,6 @@ export function useTool(tool, { empty, defaults, engine, receive = (_, message) 
     status,
     start,
     clear,
-    stale: Boolean(run) && (run.input !== input || JSON.stringify(run.settings) !== JSON.stringify(settings)),
+    stale: Boolean(run) && (run.input !== input || !sameSettings(run.settings, settings, defaults)),
   };
 }

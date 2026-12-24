@@ -90,9 +90,14 @@ async function drive() {
     await open("ReadLens");
     if (view().querySelector(".stale-note")) return "marked stale before any change";
     const field = view().querySelector('input[type="number"]');
-    Object.getOwnPropertyDescriptor(win().HTMLInputElement.prototype, "value").set.call(field, "35");
-    field.dispatchEvent(new (win().Event)("input", { bubbles: true }));
+    const type = (text) => {
+      Object.getOwnPropertyDescriptor(win().HTMLInputElement.prototype, "value").set.call(field, text);
+      field.dispatchEvent(new (win().Event)("input", { bubbles: true }));
+    };
+    type("35");
     await until("the stale note", () => view().querySelector(".stale-note"));
+    type("20");
+    await until("the stale note to go once the setting is typed back", () => !view().querySelector(".stale-note"));
     return "";
   });
 

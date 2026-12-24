@@ -47,7 +47,7 @@ export function compareFastaTexts(inputs, settings = {}) {
     ...(settings.compareBy === "id" ? ["Header formats may affect ID-based comparison across pipelines."] : []),
   ];
   const input = { files: parsedFiles.map((f) => ({ fileId: f.fileId, label: f.displayLabel, fileName: f.fileName, records: f.records.length })) };
-  const methods = generateMethods("SeqCompare", settings, summary);
+  const methods = generateMethods("SeqCompare", settings, { ...summary, sequenceType });
   const matrixColumns = ["key_id", "representative_id", "representative_length", "presence_count", "file_membership_pattern", ...labels, ...labels.map((l) => `count_in_${l}`), "key_hash"];
   const matrixRows = () => globalKeys.map((g) => ({
     key_id: g.globalKeyId,

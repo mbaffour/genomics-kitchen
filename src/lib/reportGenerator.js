@@ -1,7 +1,11 @@
 export const APP_VERSION = "0.3.1";
 
 const yesNo = (value) => (value ? "on" : "off");
-const normalisation = (s) => `case-sensitive ${yesNo(s.caseSensitive)}, whitespace removal ${yesNo(s.removeWhitespace ?? true)}, gap removal ${yesNo(s.removeGaps)}, reverse-complement matching ${yesNo(s.reverseComplement)}`;
+// Reverse-complement matching is applied to nucleotides only, and not in every mode.
+const strands = (s, type, applies = true) => (!s.reverseComplement ? "off" : applies && ["DNA", "RNA"].includes(type) ? "on" : "not applied to this comparison");
+// IDs are matched as written; the sequence options play no part.
+const EXACT_IDS = "IDs compared exactly, case included";
+const normalisation = (s, reverse) => `case-sensitive ${yesNo(s.caseSensitive)}, whitespace removal ${yesNo(s.removeWhitespace ?? true)}, gap removal ${yesNo(s.removeGaps)}, reverse-complement matching ${reverse}`;
 
 // Methods text written from the settings the run actually used.
 export function generateMethods(toolName, s = {}, summary = {}) {
@@ -9,14 +13,16 @@ export function generateMethods(toolName, s = {}, summary = {}) {
   if (toolName === "SeqSieve") {
     const by = { sequence: "exact sequence content", id: "parsed sequence ID", record: "exact ID plus sequence (the header description is ignored)" }[s.dedupeMode || "sequence"];
     const rule = { first: "first occurrence", longest_sequence: "longest sequence", longest_header: "longest header", highest_mean_quality: "highest mean quality", rename: "first occurrence, renamed" }[s.representativeRule || "first"];
-    return `${start} collapsed exact duplicates by ${by} (${normalisation(s)}; representative: ${rule}). ${summary.inputRecords} input records gave ${summary.uniqueRepresentatives} representatives. Similar but non-identical sequences were not clustered.`;
+    const how = s.dedupeMode === "id" ? EXACT_IDS : normalisation(s, strands(s, summary.sequenceType, (s.dedupeMode || "sequence") === "sequence"));
+    return `${start} collapsed exact duplicates by ${by} (${how}; representative: ${rule}). ${summary.inputRecords} input records gave ${summary.uniqueRepresentatives} representatives. Similar but non-identical sequences were not clustered.`;
   }
   if (toolName === "ReadLens") {
-    return `${start} summarised ${summary.records} ${summary.format} records (${summary.sequenceType}). GC and N percentages are pooled over all bases (GC over A, C, G, T/U; N over all non-gap characters); read quality is the arithmetic mean Phred+33 score of each read; low-quality reads are those with a mean below Q${s.lowQualityThreshold ?? 20}. Duplicates were exact matches (case-sensitive ${yesNo(s.caseSensitive)}, reverse-complement matching ${yesNo(s.reverseComplement)}).`;
+    return `${start} summarised ${summary.records} ${summary.format} records (${summary.sequenceType}). GC and N percentages are pooled over all bases (GC over A, C, G, T/U; N over all non-gap characters); read quality is the arithmetic mean Phred+33 score of each read; low-quality reads are those with a mean below Q${s.lowQualityThreshold ?? 20}. Duplicates were exact matches (case-sensitive ${yesNo(s.caseSensitive)}, reverse-complement matching ${strands(s, summary.sequenceType)}).`;
   }
   if (toolName === "SeqCompare") {
     const by = { sequence: "exact normalized sequence", id: "parsed ID", record: "exact ID plus normalized sequence" }[s.compareBy || "sequence"];
-    return `${start} compared ${summary.files} FASTA files by ${by} (${normalisation(s)}). Core keys were present in every file, accessory keys in at least two but not all, and file-specific keys in one. Exact overlap is not evidence of homology.`;
+    const how = s.compareBy === "id" ? EXACT_IDS : normalisation(s, strands(s, summary.sequenceType));
+    return `${start} compared ${summary.files} FASTA files by ${by} (${how}). Core keys were present in every file, accessory keys in at least two but not all, and file-specific keys in one. Exact overlap is not evidence of homology.`;
   }
   if (toolName === "ORFScout") {
     if (s.mode === "translation") return `${start} produced six-frame translations (NCBI translation table ${s.geneticCode === "bacterial" ? 11 : 1}). No ORFs were called.`;

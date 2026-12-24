@@ -95,6 +95,18 @@ export function runValidationTests() {
   add(tests, "A short quality starting with @ is not a record of its own", "2 excluded", tally("@a\nACGTACGTAC\n+\n@IIII\n@b\nACGT\n+\nII\n"), "2,1");
   add(tests, "A blank line before a quality starting with @ adds no record", "1 excluded", tally("@a\nACGT\n+\n\n@III\n"), "1,1");
   add(tests, "A quality starting with @ after a missing + line is not a record", "1 excluded", tally("@a\nACGT\n@III\n"), "1,1");
+  // Methods text says whether reverse-complement matching was really applied.
+  const rc = (methods) => /reverse-complement matching ([^,);]*)/.exec(methods)?.[1] ?? "not mentioned";
+  const strands = ">a\nAAAC\n>a\nGTTT\n";
+  const sieve = (more) => { const r = runDedupe(strands, { sequenceType: "DNA", reverseComplement: true, ...more }); return `${r.summary.uniqueRepresentatives} ${rc(r.methods)}`; };
+  add(tests, "SeqSieve methods: reverse-complement only where it is applied", "by mode and type", [sieve({ dedupeMode: "sequence" }), sieve({ dedupeMode: "record" }), sieve({ sequenceType: "Protein" })].join("; "), "1 on; 2 not applied to this comparison; 2 not applied to this comparison");
+  const compare = (more) => rc(compareFastaTexts([{ name: "a.fa", text: ">a\nAAAC\n" }, { name: "b.fa", text: ">a\nGTTT\n" }], { sequenceType: "Auto", reverseComplement: true, ...more }).methods);
+  add(tests, "SeqCompare methods: reverse-complement only where it is applied", "by mode", [compare({ compareBy: "record" }), compare({ compareBy: "sequence", sequenceType: "Protein" })].join("; "), "on; not applied to this comparison");
+  add(tests, "ReadLens methods: no reverse-complement matching for protein", "not applied", rc(runQC(strands, { sequenceType: "Protein", reverseComplement: true }).methods), "not applied to this comparison");
+  const byId = runDedupe(">a\nAC\n>A\nAC\n", { dedupeMode: "id" });
+  add(tests, "SeqSieve methods: IDs are compared case included", "2 kept, stated", `${byId.summary.uniqueRepresentatives},${byId.methods.includes("by parsed sequence ID (IDs compared exactly, case included; representative: first occurrence)")}`, "2,true");
+  const idCompare = compareFastaTexts([{ name: "a.fa", text: ">a\nAC\n" }, { name: "b.fa", text: ">A\nAC\n" }], { compareBy: "id" });
+  add(tests, "SeqCompare methods: IDs are compared case included", "0 core, stated", `${idCompare.summary.coreKeys},${idCompare.methods.includes("by parsed ID (IDs compared exactly, case included)")}`, "0,true");
   const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
   add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
   // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.

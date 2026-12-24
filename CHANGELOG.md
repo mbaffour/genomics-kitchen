@@ -26,6 +26,9 @@ Third and last round of the December loop (see `LOOP-2026-12.md`).
   left blank.
 - Putting a setting back to what the run used no longer leaves the results
   marked as out of date.
+- Methods text no longer says reverse-complement matching was on where it was
+  not applied (SeqSieve "ID + sequence", protein input), and no longer lists
+  sequence options for matching by ID, which is case-sensitive.
 - The in-app Blog page no longer promises a SeqCompare "subset" report.
 - The browser check no longer fails at random on a busy machine.
 

@@ -89,7 +89,7 @@ export function runQC(text, settings = {}, meta = {}) {
     warnings: warnings.length,
   };
   const input = { ...meta, characters: text.length, records: parsed.records.length };
-  const methods = generateMethods("ReadLens", settings, summary);
+  const methods = generateMethods("ReadLens", { ...settings, lowQualityThreshold: lowQ }, summary);
   const shared = { toolName: "ReadLens", input, settings, summary, warnings, caveats };
   return {
     parsed,

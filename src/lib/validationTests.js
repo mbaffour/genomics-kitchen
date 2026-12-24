@@ -81,6 +81,8 @@ export function runValidationTests() {
   add(tests, "GC of an all-N input is n/a", "GC null, null; N 100", gcOf(">a\nNNNNNN\n>b\nNN\n"), "null,null,100");
   add(tests, "GC and N of an input without bases are n/a", "all null", gcOf(">a\n\n"), "null,null,null");
   add(tests, "A real GC of 0% is still 0", "0, 0, 0", gcOf(">a\nAATT\n"), "0,0,0");
+  const blankQ = runQC("@r\nAC\n+\n55\n", { lowQualityThreshold: "" });
+  add(tests, "Blank Q threshold: methods name the value used", "Q20", `${blankQ.methods.match(/a mean below (Q\d*)/)[1]},${blankQ.summary.lowQualityReads}`, "Q20,0");
   const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
   add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
   // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.

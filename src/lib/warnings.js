@@ -3,7 +3,9 @@
 export function groupWarnings(warnings = []) {
   const groups = new Map();
   for (const warning of warnings) {
-    const match = /^([^\n]{0,80}?): (.*)$/.exec(warning);
+    // "record: message" or "file: record: message". IDs have no spaces, so a
+    // message with a colon of its own is not taken for part of the name.
+    const match = /^((?:[^\n]{0,80}: )?\S{1,80}?|[^\n]{0,80}?): (.*)$/.exec(warning);
     const [id, message] = match ? [match[1], match[2]] : ["", warning];
     const key = message.replace(/\d+/g, "#");
     if (!groups.has(key)) groups.set(key, { message, ids: [], count: 0 });

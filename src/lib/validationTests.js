@@ -76,6 +76,16 @@ export function runValidationTests() {
   addRoundTwoTests(tests);
   const repeated = groupWarnings(Array.from({ length: 39 }, (_, i) => `x: Duplicate ID also seen at record ${i + 1}`).concat("y: Empty sequence."));
   add(tests, "Repeated warnings are grouped", "2 lines, count shown", `${repeated.length},${repeated[0].includes("39 times")},${repeated[1]}`, "2,true,y: Empty sequence.");
+  const colons = groupWarnings(["x: Invalid nucleotide characters: -", "y: Invalid nucleotide characters: -"]);
+  add(tests, "A colon inside a warning message is not read as a name", "one line", colons.join(" | "), "Invalid nucleotide characters: - (2 times; first: x, y)");
+  // SeqCompare warnings are "file: record: message"; the file is part of the record's name, not of the message.
+  const blanks = (prefix) => Array.from({ length: 40 }, (_, i) => `>${prefix}${i}\n`).join("");
+  const two = groupWarnings(compareFastaTexts([{ name: "a.fa", text: blanks("s") }, { name: "b.fa", text: blanks("t") }], {}).warnings);
+  add(tests, "Grouped SeqCompare warnings name file and record", "one line, 80 times", two.join(" | "), "Empty sequence. (80 times; first: a: s0, a: s1, a: s2)");
+  const lettered = groupWarnings(compareFastaTexts([{ name: "a.fa", text: ">s_a\n>s_b\n" }, { name: "b.fa", text: ">x\nAC\n" }], {}).warnings);
+  add(tests, "Records whose IDs differ by letters are grouped", "one line", lettered.join(" | "), "Empty sequence. (2 times; first: a: s_a, a: s_b)");
+  const single = groupWarnings(compareFastaTexts([{ name: "a.fa", text: ">M00:1:000-A:1101\n" }, { name: "b.fa", text: "junk\n>x\nAC\n" }], {}).warnings);
+  add(tests, "Single SeqCompare warnings keep their file and record", "2 lines, unchanged", single.join(" | "), "a: M00:1:000-A:1101: Empty sequence. | b: Ignored text before first FASTA header at line 1.");
   return tests;
 }
 

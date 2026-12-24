@@ -66,6 +66,7 @@ export function runValidationTests() {
   add(tests, "Export TSV", "Header plus row, final newline", exportTSV([{ a: 1 }], ["a"]), "a\n1\n");
   addParserTests(tests);
   addScaleAndCompareTests(tests);
+  addOrfTests(tests);
   return tests;
 }
 
@@ -118,6 +119,29 @@ function addScaleAndCompareTests(tests) {
   const same = compareFastaTexts([{ name: "proteins.faa", text: ">a\nMKT\n" }, { name: "proteins.faa", text: ">b\nMKV\n" }], {});
   const table = same.exports.presenceTsv.trim().split("\n").map((line) => line.split("\t"));
   add(tests, "SeqCompare same-named files keep two columns", "proteins and proteins (2), a in the first", `${table[0].slice(5, 7).join("|")};${table[1].slice(5, 7).join("")};${same.warnings.some((w) => w.includes("proteins (2)"))}`, "proteins|proteins (2);10;true");
+}
+
+function addOrfTests(tests) {
+  const forward = (seq, extra = {}) => findORFs(seq, { minNt: 9, strand: "forward", ...extra });
+  const show = (orfs) => orfs.map((o) => `${o.start}-${o.end} ${o.proteinSequence} ${o.startCodon}/${o.stopCodon} ${o.partialStart ? "5p" : ""}${o.partialStop ? "3p" : ""}`.trim()).join("; ");
+  const frame1 = (seq, extra) => forward(seq, extra).filter((o) => o.frame === 1);
+  const one = forward("ATGAAACCCTAA")[0];
+  add(tests, "ORF length_aa excludes the stop codon", "3 aa for MKP", `${one.lengthAa},${one.proteinSequence}`, "3,MKP");
+  add(tests, "GTG start is translated as M", "MKP", forward("GTGAAACCCTAA", { startCodons: ["GTG"] })[0].proteinSequence, "MKP");
+  add(tests, "Stop-to-stop translation stays literal", "VKP", forward("TAAGTGAAACCCTAA", { mode: "stop-stop" }).map((o) => o.proteinSequence).join(), "VKP");
+  add(tests, "3' partial keeps its start and whole codons", "1-12, no stop", show(frame1("ATGAAACCCGGGTA", { includePartial: true })), "1-12 MKPG ATG/ 3p");
+  add(tests, "3' partial stop codon is read in frame", "no out-of-frame TAA", show(frame1("ATGAAACCCGGGCTAA", { includePartial: true })), "1-15 MKPGL ATG/ 3p");
+  add(tests, "5'-open ORF is reported when partials are on", "1-21, partial start", show(frame1("GCTGCTAAACCCGGGTTTTAACC", { includePartial: true })), "1-21 AAKPGF /TAA 5p");
+  add(tests, "5'-open ORF is left out when partials are off", "none", show(forward("GCTGCTAAACCCGGGTTTTAACC")), "");
+  add(tests, "Stop-to-stop edge intervals follow the partial switch", "off: none; on: marked", `${show(forward("GCTGCTAAACCCTAA", { mode: "stop-stop" }))}|${show(frame1("GCTGCTAAACCCTAA", { mode: "stop-stop", includePartial: true }))}`, "|1-15 AAKP /TAA 5p");
+  add(tests, "Gaps do not shift ORF coordinates", "11-22", forward("AC--GT--CCATGAAACCCTAACC").map((o) => `${o.start}-${o.end}`).join(), "11-22");
+  const rev = findORFs("GGTTAGGGTTTCATGG", { minNt: 9, strand: "reverse" })[0];
+  add(tests, "Reverse-strand coordinates", "3-14 MKP", `${rev.start}-${rev.end} ${rev.proteinSequence}`, "3-14 MKP");
+  add(tests, "Six-frame translation only finds no ORFs", "0 ORF rows, 6 frames", (() => { const r = runORFScout(">x\nCCCATGAAACCCTAACCC", { mode: "translation", minNt: 9 }); return `${r.orfs.length},${r.translations.length}`; })(), "0,6");
+  add(tests, "Minimum ORF length 0 or blank is refused", "both say why", ["0", ""].map((minNt) => thrownMessage(() => runORFScout(">x\nATGAAATAA", { minNt })).includes("at least 3")).join(), "true,true");
+  const rna = runORFScout(">x\nAUGAAACCCUAA", { minNt: 9, strand: "forward" });
+  add(tests, "RNA is accepted by ORFScout", "one ORF, no warning", `${rna.orfs.length},${rna.warnings.length}`, "1,0");
+  add(tests, "Empty record is warned once", "1", runORFScout(">x\n", {}).warnings.length, 1);
 }
 
 function thrownMessage(run) {

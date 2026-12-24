@@ -111,7 +111,8 @@ export const ALTERNATIVE_START_CODONS = {
 
 export function translateDNA(sequence, frame = 0, geneticCode = "standard") {
   const table = geneticCode === "bacterial" ? BACTERIAL : STANDARD;
-  const dna = String(sequence || "").toUpperCase().replace(/U/g, "T").replace(/[^A-Z]/g, "");
+  // Only whitespace is dropped: gaps and odd characters keep their positions.
+  const dna = String(sequence || "").toUpperCase().replace(/U/g, "T").replace(/\s+/g, "");
   let protein = "";
   for (let i = frame; i + 2 < dna.length; i += 3) protein += table[dna.slice(i, i + 3)] || "X";
   return protein;
@@ -124,30 +125,56 @@ export function sixFrameTranslation(sequence, geneticCode = "standard") {
     .concat([0, 1, 2].map((f) => ({ strand: "-", frame: -(f + 1), protein: translateDNA(rc, f, geneticCode) })));
 }
 
+// Coordinates are 1-based, inclusive positions in the sequence as given, so
+// nothing is removed from it: a codon holding a gap or other symbol reads as X.
+//
+// partialStart: the frame runs off the 5' edge of the strand with no start codon
+// there (start-stop), or no upstream stop (stop-stop). partialStop: no stop codon
+// before the 3' edge. With partial ORFs off, neither kind is reported; turning
+// them on adds to the complete ORFs and never changes them.
 export function findORFs(sequence, options = {}) {
-  const dna = String(sequence || "").toUpperCase().replace(/U/g, "T").replace(/[^ACGTRYSWKMBDHVN]/g, "");
+  const dna = String(sequence || "").toUpperCase().replace(/U/g, "T").replace(/\s+/g, "");
   const startCodons = options.startCodons || ["ATG"];
   const stopCodons = options.stopCodons || ["TAA", "TAG", "TGA"];
-  const minNt = Number(options.minNt || 90);
-  const mode = options.mode || "start-stop";
+  const minNt = Number(options.minNt ?? 90);
+  const stopStop = options.mode === "stop-stop";
   const strands = options.strand === "forward" ? ["+"] : options.strand === "reverse" ? ["-"] : ["+", "-"];
   const includePartial = Boolean(options.includePartial);
   const results = [];
   const scan = (seq, strand) => {
     for (let frame = 0; frame < 3; frame += 1) {
-      let openStart = mode === "stop-stop" && includePartial ? frame : null;
+      // Partial ORFs stop at the last whole codon.
+      const lastWhole = frame + Math.floor((seq.length - frame) / 3) * 3;
+      if (lastWhole <= frame) continue;
+      const add = (start0, end0, partialStart, partialStop) => {
+        if (end0 - start0 >= minNt) results.push(makeOrf(seq, strand, frame, start0, end0, partialStart, partialStop, { startCodons, stopCodons, stopStop, geneticCode: options.geneticCode }));
+      };
+      let open = null;
+      // True until the first stop: the stretch that runs in from the 5' edge.
+      let fromEdge = true;
+      const edgeHasStart = startCodons.includes(seq.slice(frame, frame + 3));
       for (let i = frame; i + 2 < seq.length; i += 3) {
         const codon = seq.slice(i, i + 3);
-        if (mode !== "stop-stop" && openStart === null && startCodons.includes(codon)) openStart = i;
-        if (mode === "stop-stop" && openStart === null) openStart = i;
-        if (openStart !== null && stopCodons.includes(codon)) {
-          const end = i + 3;
-          if (end - openStart >= minNt) results.push(makeOrf(seq, strand, frame, openStart, end, dna.length, false, false, startCodons, stopCodons, options.geneticCode));
-          openStart = mode === "stop-stop" ? end : null;
+        if (!stopStop && open === null && startCodons.includes(codon)) open = i;
+        if (!stopCodons.includes(codon)) continue;
+        if (stopStop) {
+          const start0 = open ?? frame;
+          if (!fromEdge || includePartial) add(start0, i + 3, fromEdge, false);
+          open = i + 3;
+        } else {
+          if (fromEdge && includePartial && !edgeHasStart) add(frame, i + 3, true, false);
+          if (open !== null) add(open, i + 3, false, false);
+          open = null;
         }
+        fromEdge = false;
       }
-      if (includePartial && openStart !== null && seq.length - openStart >= minNt) {
-        results.push(makeOrf(seq, strand, frame, openStart, seq.length, dna.length, mode !== "stop-stop", true, startCodons, stopCodons, options.geneticCode));
+      if (!includePartial) continue;
+      if (stopStop) {
+        const start0 = open ?? frame;
+        if (start0 < lastWhole) add(start0, lastWhole, fromEdge, true);
+      } else {
+        if (fromEdge && !edgeHasStart) add(frame, lastWhole, true, true);
+        if (open !== null) add(open, lastWhole, false, true);
       }
     }
   };
@@ -156,25 +183,30 @@ export function findORFs(sequence, options = {}) {
   return results.map((orf, i) => ({ ...orf, orfId: `orf_${i + 1}` }));
 }
 
-function makeOrf(seq, strand, frame, start0, end0, originalLength, partialStart, partialStop, starts, stops, geneticCode) {
+function makeOrf(seq, strand, frame, start0, end0, partialStart, partialStop, { startCodons, stopCodons, stopStop, geneticCode }) {
   const nt = seq.slice(start0, end0);
-  const start = strand === "+" ? start0 + 1 : originalLength - end0 + 1;
-  const end = strand === "+" ? end0 : originalLength - start0;
   const first = nt.slice(0, 3);
   const last = nt.slice(-3);
+  const startCodon = !partialStart && startCodons.includes(first) ? first : "";
+  const stopCodon = !partialStop && stopCodons.includes(last) ? last : "";
+  let protein = translateDNA(nt, 0, geneticCode);
+  if (stopCodon) protein = protein.slice(0, -1);
+  // The initiator codon (ATG, GTG, TTG) is read as methionine. Stop-to-stop and
+  // six-frame output stay literal.
+  if (!stopStop && startCodon) protein = `M${protein.slice(1)}`;
   return {
     strand,
     frame: strand === "+" ? frame + 1 : -(frame + 1),
-    start,
-    end,
+    start: strand === "+" ? start0 + 1 : seq.length - end0 + 1,
+    end: strand === "+" ? end0 : seq.length - start0,
     lengthNt: end0 - start0,
-    lengthAa: Math.floor((end0 - start0) / 3),
-    startCodon: starts.includes(first) ? first : "",
-    stopCodon: stops.includes(last) ? last : "",
+    lengthAa: protein.length,
+    startCodon,
+    stopCodon,
     partialStart,
     partialStop,
     nucleotideSequence: nt,
-    proteinSequence: translateDNA(nt, 0, geneticCode).replace(/\*$/, ""),
+    proteinSequence: protein,
   };
 }
 

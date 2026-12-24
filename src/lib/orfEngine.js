@@ -21,7 +21,7 @@ export function runORFScout(text, settings = {}, meta = {}) {
   const allOrfs = [];
   const invalid = [];
   const gapped = [];
-  parsed.records.forEach((record) => {
+  parsed.records.forEach((record, recordIndex) => {
     const check = validateAlphabet(record.sequence, /u/i.test(record.sequence) ? "RNA" : "DNA");
     if (!check.valid) invalid.push(`${record.id}: Invalid nucleotide characters: ${check.invalidCharacters.join("")}`);
     if (/[-.]/.test(record.sequence)) gapped.push(record.id);
@@ -36,7 +36,7 @@ export function runORFScout(text, settings = {}, meta = {}) {
       geneticCode: settings.geneticCode || "standard",
     });
     // A push loop: spreading a large array into push() overflows the stack.
-    for (let i = 0; i < orfs.length; i += 1) allOrfs.push({ ...orfs[i], recordId: record.id, orfId: `${record.id}_orf_${i + 1}` });
+    for (let i = 0; i < orfs.length; i += 1) allOrfs.push({ ...orfs[i], recordId: record.id, recordIndex, orfId: `${record.id}_orf_${i + 1}` });
   });
   const strands = settings.strand === "forward" ? ["+"] : settings.strand === "reverse" ? ["-"] : ["+", "-"];
   let translated;

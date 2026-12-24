@@ -8,7 +8,11 @@ import ExportPantry from "../components/ExportPantry.jsx";
 import MethodRecipeCard from "../components/MethodRecipeCard.jsx";
 import DataTable from "../components/DataTable.jsx";
 import HelpDrawer from "../components/HelpDrawer.jsx";
-import PubHistogram from "../components/PubHistogram.jsx";
+import Figure from "../components/Figure.jsx";
+import { histogramFigure } from "../lib/figures.js";
+import { VIRIDIS_FILL } from "../lib/palette.js";
+import { downloadTextFile, exportCSV, timestampedFilename } from "../lib/exporters.js";
+import { fileStem } from "../lib/labels.js";
 import { QualityTastingIcon } from "../art/kitchenMotifs.jsx";
 import { runQC } from "../lib/qcEngine.js";
 import { sampleFiles } from "../lib/demoData.js";
@@ -22,7 +26,7 @@ export default function ReadLens({ setPage }) {
   const set = (patch) => setSettings((old) => ({ ...old, ...patch }));
   function run() {
     const out = runQC(input.text, settings);
-    setResult(out);
+    setResult({ ...out, fileName: input.name || "input" });
     updateWorkspace({ currentFileName: input.name, currentSequenceType: out.sequenceType, lastReport: out.exports.report });
   }
   return (
@@ -38,29 +42,36 @@ export default function ReadLens({ setPage }) {
         <Field label="Reverse-complement duplicate estimate"><input type="checkbox" checked={settings.reverseComplement} onChange={(e) => set({ reverseComplement: e.target.checked })} /></Field>
       </RecipeControls>
       <button className="button primary run-button" disabled={!input.text} onClick={run}>Inspect quality</button>
-      {result && <><ResultPlate summary={result.summary} /><ChartPanel charts={result.charts} sequenceType={result.sequenceType} format={result.format} /><DataTable rows={result.recordMetrics} caption="Per-sequence QC metrics (length in bp/aa, GC %, N %, mean Phred quality)" csvName="readlens_record_metrics" /><DataTable rows={result.duplicates} caption="Exact duplicate sequence groups" csvName="readlens_duplicates" /><WarningPanel warnings={result.warnings} /><MethodRecipeCard methods={result.methods} settings={settings} /><ExportPantry tool="readlens" exports={result.exports} /><button className="button secondary" onClick={() => setPage("SeqSieve")}>Send to SeqSieve</button></>}
+      {result && <><ResultPlate summary={result.summary} /><ChartPanel charts={result.charts} sequenceType={result.sequenceType} format={result.format} fileName={result.fileName} /><DataTable rows={result.recordMetrics} caption="Per-sequence QC metrics (length in bp/aa, GC %, N %, mean Phred quality)" csvName="readlens_record_metrics" /><DataTable rows={result.duplicates} caption="Exact duplicate sequence groups" csvName="readlens_duplicates" /><WarningPanel warnings={result.warnings} /><MethodRecipeCard methods={result.methods} settings={settings} /><ExportPantry tool="readlens" exports={result.exports} /><button className="button secondary" onClick={() => setPage("SeqSieve")}>Send to SeqSieve</button></>}
       <HelpDrawer><p>Duplicate reads are a signal to interpret, not an automatic failure. Protein inputs skip GC/N as biological metrics.</p></HelpDrawer>
     </KitchenBench>
   );
 }
 
-function ChartPanel({ charts, sequenceType, format }) {
+function ChartPanel({ charts, sequenceType, format, fileName }) {
   const isNucleotide = ["DNA", "RNA"].includes(sequenceType);
   const lengthUnit = sequenceType === "Protein" ? "aa" : "bp";
   // Only render figures that carry data and are biologically meaningful for the
   // detected sequence type / format. Each figure has axis titles WITH units.
   const figures = [
-    { key: "lengthHistogram", title: "Sequence length distribution", xLabel: `Sequence length (${lengthUnit})`, yLabel: "Sequence count", base: "readlens_length_histogram", show: true },
-    { key: "gcHistogram", title: "GC content distribution", xLabel: "GC content (%)", yLabel: "Sequence count", base: "readlens_gc_histogram", show: isNucleotide },
-    { key: "qualityHistogram", title: "Mean read quality distribution", xLabel: "Mean Phred quality score (Phred+33)", yLabel: "Read count", base: "readlens_quality_histogram", show: format === "FASTQ" },
+    { key: "lengthHistogram", title: "Sequence length distribution", xLabel: `Sequence length (${lengthUnit})`, yLabel: "Sequence count", base: "length_histogram", show: true, integer: true },
+    { key: "gcHistogram", title: "GC content distribution", xLabel: "GC content (%)", yLabel: "Sequence count", base: "gc_histogram", show: isNucleotide },
+    { key: "qualityHistogram", title: "Mean read quality distribution", xLabel: "Mean Phred quality score (Phred+33)", yLabel: "Read count", base: "quality_histogram", show: format === "FASTQ" },
   ];
   const visible = figures.filter((f) => f.show && charts[f.key] && charts[f.key].length);
   if (!visible.length) return null;
+  const series = [{ name: fileName, color: VIRIDIS_FILL, shape: "bar" }];
   return (
     <section className="panel chart-grid">
-      {visible.map((f) => (
-        <PubHistogram key={f.key} bins={charts[f.key]} title={f.title} xLabel={f.xLabel} yLabel={f.yLabel} baseName={f.base} />
-      ))}
+      {visible.map((f) => {
+        const base = `genomics-kitchen_readlens_${fileStem(fileName)}_${f.base}`;
+        const rows = () => charts[f.key].map((b) => ({ bin_start: b.start, bin_end: b.end, count: b.count }));
+        return (
+          <Figure key={f.key} series={series} baseName={base} label={`${f.title}: ${f.xLabel} versus ${f.yLabel}`}
+            build={(showKey) => histogramFigure({ bins: charts[f.key], title: f.title, xLabel: f.xLabel, yLabel: f.yLabel, integer: f.integer, series, showKey })}
+            onCsv={() => downloadTextFile(timestampedFilename(base, "csv"), exportCSV(rows(), ["bin_start", "bin_end", "count"]), "text/csv")} />
+        );
+      })}
     </section>
   );
 }

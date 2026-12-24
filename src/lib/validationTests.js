@@ -9,6 +9,7 @@ import { lengthFences, runHMMForge } from "./hmmPrepEngine.js";
 import { runORFScout } from "./orfEngine.js";
 import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
+import { histogramFigure, keyFigure, legendText, orfFigure, orfSeries, orfTracks } from "./figures.js";
 
 export function runValidationTests() {
   const tests = [];
@@ -68,6 +69,7 @@ export function runValidationTests() {
   addScaleAndCompareTests(tests);
   addOrfTests(tests);
   addMetricTests(tests);
+  addFigureTests(tests);
   return tests;
 }
 
@@ -190,6 +192,28 @@ function addMetricTests(tests) {
     if (JSON.stringify(naive) !== JSON.stringify(detectLowComplexityRegions(protein))) same = false;
   }
   add(tests, "Low-complexity windows match the direct count", "identical on 300 proteins", same, true);
+}
+
+function addFigureTests(tests) {
+  const bins = histogram([100, 101, 150, 150], 12, { integer: true });
+  const draw = (series, showKey) => histogramFigure({ bins, title: "Lengths", xLabel: "bp", series, integer: true, showKey }).svg;
+  const keyOf = (markup) => markup.match(/<g class="legend-key"[^>]*>(.*?)<\/g>/)?.[1] ?? "";
+  for (const [name, color, word] of [["reads.fastq", "#21908C", "teal"], ["WT <rep 2> & co", "#D55E00", "vermillion"]]) {
+    const series = [{ name, color, shape: "bar" }];
+    const embedded = keyOf(draw(series, true));
+    const standalone = keyOf(keyFigure(series).svg);
+    const barsFollow = draw(series, false).includes(`class="bar"`) && draw(series, false).includes(`fill="${color}"`);
+    add(tests, `Legend key follows ${word}`, "bars, standalone key, placed key and text agree", `${barsFollow},${embedded !== "" && embedded === standalone},${standalone.includes(color)},${legendText(series)}`, `true,true,true,${name} (${word}, bars).`);
+  }
+  add(tests, "Key is off the figure until asked", "no key group", keyOf(draw([{ name: "x", color: "#21908C", shape: "bar" }], false)), "");
+  const markup = draw([{ name: "x", color: "#21908C", shape: "bar" }], false);
+  add(tests, "Exported figure is readable on white", "white ground, dark title, anchored labels", `${markup.includes('fill="#ffffff"')},${/fill="#111827"[^>]*>Lengths</.test(markup)},${[...markup.matchAll(/<text[^>]*>/g)].every((m) => m[0].includes("text-anchor="))}`, "true,true,true");
+
+  const run = runORFScout(`>c1\nATGAAACCCGGGTAA\n>c2\nCCCATGAAACCCGGG`, { minNt: 9, includePartial: true });
+  const data = orfTracks(run.parsed.records, run.orfs);
+  const series = orfSeries(data.tracks);
+  const orfSvg = orfFigure({ ...data, series, showKey: true }).svg;
+  add(tests, "ORF map draws one track per record with its key", "2 records, every ORF, partial in the key", `${data.tracks.length},${(orfSvg.match(/class="orf"/g) || []).length === run.orfs.length},${series.length},${keyOf(orfSvg) === keyOf(keyFigure(series).svg)}`, "2,true,3,true");
 }
 
 function thrownMessage(run) {

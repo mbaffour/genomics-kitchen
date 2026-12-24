@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { readExport } from "../lib/lazy.js";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
@@ -25,8 +27,12 @@ export default function HMMForge({ setPage }) {
   });
   const { send } = useWorkspace();
   const result = run?.out;
+  const [failed, setFailed] = useState("");
   function sendTo(tool) {
-    send(tool, { name: `${fileStem(run.input.name)}_cleaned.faa`, text: result.exports.cleanedFasta, from: "HMMForge", warnings: [] });
+    const { text, error } = readExport(result.exports, "cleanedFasta");
+    setFailed(error || "");
+    if (error) return;
+    send(tool, { name: `${fileStem(run.input.name)}_cleaned.faa`, text, from: "HMMForge", warnings: [] });
     setPage(tool);
   }
   return (
@@ -53,6 +59,7 @@ export default function HMMForge({ setPage }) {
         <WarningPanel warnings={result.warnings} caveats={result.caveats} />
         <MethodRecipeCard methods={result.methods} settings={run.settings} />
         <ExportPantry tool="hmmforge" inputName={run.input.name} exports={result.exports} />
+        {failed && <p className="alert" role="alert">{failed}</p>}
         <div className="send-row">
           <button className="button secondary" disabled={!result.kept.length} onClick={() => sendTo("ReadLens")}>Send cleaned protein FASTA to ReadLens</button>
           <button className="button secondary" disabled={!result.kept.length} onClick={() => sendTo("SeqSieve")}>Send cleaned protein FASTA to SeqSieve</button>

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { readExport } from "../lib/lazy.js";
+import ExportPreview from "../components/ExportPreview.jsx";
 import KitchenBench from "../components/KitchenBench.jsx";
 import MultiIngredientDropzone from "../components/MultiIngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
@@ -7,7 +10,6 @@ import WarningPanel from "../components/WarningPanel.jsx";
 import ExportPantry from "../components/ExportPantry.jsx";
 import MethodRecipeCard from "../components/MethodRecipeCard.jsx";
 import DataTable from "../components/DataTable.jsx";
-import SequencePreview from "../components/SequencePreview.jsx";
 import { CuttingBoardIcon } from "../art/kitchenMotifs.jsx";
 import { compareFastaTexts } from "../lib/compareEngine.js";
 import { sampleFiles } from "../lib/demoData.js";
@@ -26,7 +28,11 @@ export default function SeqCompare({ setPage }) {
   });
   const { send } = useWorkspace();
   const result = run?.out;
-  function sendTo(tool, name, text) {
+  const [failed, setFailed] = useState("");
+  function sendTo(tool, name, key) {
+    const { text, error } = readExport(result.exports, key);
+    setFailed(error || "");
+    if (error) return;
     send(tool, { name, text, from: "SeqCompare", warnings: [] });
     setPage(tool);
   }
@@ -47,14 +53,15 @@ export default function SeqCompare({ setPage }) {
         <DataTable rows={result.pairwise} caption="Pairwise file comparison (shared / unique sequence counts, Jaccard similarity)" csvName="seqcompare_pairwise" />
         <DataTable rows={result.globalKeys.map((g) => ({ key_id: g.globalKeyId, representative_id: g.representativeId, length: g.representativeLength, presence_count: g.presentInFiles.length, pattern: g.membershipPattern }))} caption={`Sequence keys and presence pattern, files in this order: ${result.parsedFiles.map((f) => f.displayLabel).join(", ")}`} csvName="seqcompare_global_keys" />
         <p className="panel-kicker">Core FASTA preview</p>
-        <SequencePreview text={result.exports.coreFasta || "No sequence is present in every file."} />
+        <ExportPreview exports={result.exports} name="coreFasta" empty="No sequence is present in every file." />
         <WarningPanel warnings={result.warnings} caveats={result.caveats} />
         <MethodRecipeCard methods={result.methods} settings={run.settings} />
         <ExportPantry tool="seqcompare" exports={result.exports} />
+        {failed && <p className="alert" role="alert">{failed}</p>}
         <div className="send-row">
-          <button className="button secondary" disabled={!result.core.length} onClick={() => sendTo("ReadLens", "core.fasta", result.exports.coreFasta)}>Send core FASTA to ReadLens</button>
-          <button className="button secondary" disabled={!result.accessory.length} onClick={() => sendTo("SeqSieve", "accessory.fasta", result.exports.accessoryFasta)}>Send accessory FASTA to SeqSieve</button>
-          <button className="button secondary" disabled={!result.core.length || result.sequenceType !== "Protein"} onClick={() => sendTo("HMMForge", "core.faa", result.exports.coreFasta)}>Send core protein FASTA to HMMForge</button>
+          <button className="button secondary" disabled={!result.core.length} onClick={() => sendTo("ReadLens", "core.fasta", "coreFasta")}>Send core FASTA to ReadLens</button>
+          <button className="button secondary" disabled={!result.accessory.length} onClick={() => sendTo("SeqSieve", "accessory.fasta", "accessoryFasta")}>Send accessory FASTA to SeqSieve</button>
+          <button className="button secondary" disabled={!result.core.length || result.sequenceType !== "Protein"} onClick={() => sendTo("HMMForge", "core.faa", "coreFasta")}>Send core protein FASTA to HMMForge</button>
         </div>
       </div>}
     </KitchenBench>

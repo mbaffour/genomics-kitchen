@@ -1,10 +1,12 @@
+import { useState } from "react";
+import { readExport } from "../lib/lazy.js";
+import ExportPreview from "../components/ExportPreview.jsx";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
 import ResultPlate from "../components/ResultPlate.jsx";
 import WarningPanel, { Alerts } from "../components/WarningPanel.jsx";
 import RunBar from "../components/RunBar.jsx";
-import SequencePreview from "../components/SequencePreview.jsx";
 import { useTool } from "../components/useTool.js";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import ExportPantry from "../components/ExportPantry.jsx";
@@ -34,7 +36,11 @@ export default function ORFScout({ setPage }) {
   // switching it applies that alternative start-codon set here. Users can
   // still fine-tune with the individual start-codon checkboxes below.
   function setGeneticCode(geneticCode) { set({ geneticCode, startCodons: ALTERNATIVE_START_CODONS[geneticCode] || ["ATG"] }); }
-  function sendTo(tool, extension, text) {
+  const [failed, setFailed] = useState("");
+  function sendTo(tool, extension, key) {
+    const { text, error } = readExport(result.exports, key);
+    setFailed(error || "");
+    if (error) return;
     send(tool, { name: `${fileStem(run.input.name)}_orfs.${extension}`, text, from: "ORFScout", warnings: [] });
     setPage(tool);
   }
@@ -56,14 +62,15 @@ export default function ORFScout({ setPage }) {
         <Alerts alerts={result.alerts} />
         <ResultPlate summary={result.summary} />
         {result.mode === "translation"
-          ? <><p className="panel-kicker">Six-frame translations</p><SequencePreview text={result.exports.translationFasta} /></>
+          ? <><p className="panel-kicker">Six-frame translations</p><ExportPreview exports={result.exports} name="translationFasta" /></>
           : <><GenomeTrack result={result} fileName={run.input.name || "input"} /><DataTable rows={result.tableRows} caption="Predicted ORFs (coordinates in bp, 1-based inclusive; length_nt includes the stop codon, length_aa does not)" csvName="orfscout_orfs" /></>}
         <WarningPanel warnings={result.warnings} caveats={result.caveats} />
         <MethodRecipeCard methods={result.methods} settings={run.settings} />
         <ExportPantry tool="orfscout" inputName={run.input.name} exports={result.exports} />
+        {failed && <p className="alert" role="alert">{failed}</p>}
         {result.orfs.length > 0 && <div className="send-row">
-          <button className="button secondary" onClick={() => sendTo("HMMForge", "faa", result.exports.proteinFasta)}>Send protein ORF FASTA to HMMForge</button>
-          <button className="button secondary" onClick={() => sendTo("ReadLens", "fna", result.exports.nucleotideFasta)}>Send nucleotide ORF FASTA to ReadLens</button>
+          <button className="button secondary" onClick={() => sendTo("HMMForge", "faa", "proteinFasta")}>Send protein ORF FASTA to HMMForge</button>
+          <button className="button secondary" onClick={() => sendTo("ReadLens", "fna", "nucleotideFasta")}>Send nucleotide ORF FASTA to ReadLens</button>
         </div>}
       </div>}
     </KitchenBench>

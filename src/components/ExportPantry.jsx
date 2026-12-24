@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { readExport } from "../lib/lazy.js";
 import { downloadTextFile, timestampedFilename } from "../lib/exporters.js";
 import { fileStem } from "../lib/labels.js";
 import IngredientJar from "./IngredientJar.jsx";
@@ -15,14 +17,21 @@ const extensionOf = (key) => (key === "json" ? "json" : /Tsv$/.test(key) ? "tsv"
 export default function ExportPantry({ tool, inputName = "", exports = {} }) {
   // Keys only: each export is built when its button is pressed.
   const entries = Object.keys(exports);
+  const [failed, setFailed] = useState("");
+  function save(key) {
+    const { text, error } = readExport(exports, key);
+    setFailed(error ? `${LABELS[key] || key}: ${error}` : "");
+    if (!error) downloadTextFile(timestampedFilename(`genomics-kitchen_${tool}_${input}${key}`, extensionOf(key)), text);
+  }
   if (!entries.length) return null;
   const input = inputName ? `${fileStem(inputName)}_` : "";
   return (
     <section className="panel export-pantry">
       <p className="panel-kicker">Export Results</p>
       <div className="jar-grid">
-        {entries.map((key) => <IngredientJar key={key} label={LABELS[key] || key} onClick={() => downloadTextFile(timestampedFilename(`genomics-kitchen_${tool}_${input}${key}`, extensionOf(key)), exports[key])} />)}
+        {entries.map((key) => <IngredientJar key={key} label={LABELS[key] || key} onClick={() => save(key)} />)}
       </div>
+      {failed && <p className="alert" role="alert">{failed}</p>}
     </section>
   );
 }

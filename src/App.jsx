@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import KitchenShell from "./components/KitchenShell.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import TasteTestsPage from "./components/TasteTestsPage.jsx";
@@ -48,7 +49,7 @@ export default function App() {
     <WorkspaceProvider>
       <KitchenShell page={page} setPage={setPage} theme={theme} setTheme={setTheme}>
         {page === "Home" && <LandingPage setPage={setPage} />}
-        {mounted.map((name) => { const Tool = TOOLS[name]; return <div key={name} hidden={page !== name}><Tool setPage={setPage} /></div>; })}
+        {mounted.map((name) => { const Tool = TOOLS[name]; return <div key={name} hidden={page !== name}><ErrorBoundary name={name}><Tool setPage={setPage} /></ErrorBoundary></div>; })}
         {page === "Validation" && <TasteTestsPage />}
         {page === "Blog" && <BlogPage />}
         {page === "About" && <About />}

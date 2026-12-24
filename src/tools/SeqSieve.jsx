@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { readExport } from "../lib/lazy.js";
+import ExportPreview from "../components/ExportPreview.jsx";
 import KitchenBench from "../components/KitchenBench.jsx";
 import IngredientDropzone from "../components/IngredientDropzone.jsx";
 import RecipeControls, { Field } from "../components/RecipeControls.jsx";
@@ -8,7 +10,6 @@ import WarningPanel from "../components/WarningPanel.jsx";
 import ExportPantry from "../components/ExportPantry.jsx";
 import MethodRecipeCard from "../components/MethodRecipeCard.jsx";
 import DataTable from "../components/DataTable.jsx";
-import SequencePreview from "../components/SequencePreview.jsx";
 import HelpDrawer from "../components/HelpDrawer.jsx";
 import { SequenceSifterIcon } from "../art/kitchenMotifs.jsx";
 import { runDedupe } from "../lib/dedupeEngine.js";
@@ -27,7 +28,11 @@ export default function SeqSieve({ setPage }) {
   });
   const { send } = useWorkspace();
   const result = run?.out;
-  function sendTo(tool, extension, text) {
+  const [failed, setFailed] = useState("");
+  function sendTo(tool, extension, key) {
+    const { text, error } = readExport(result.exports, key);
+    setFailed(error || "");
+    if (error) return;
     send(tool, { name: `${fileStem(run.input.name)}_deduplicated.${extension}`, text, from: "SeqSieve", warnings: [] });
     setPage(tool);
   }
@@ -51,19 +56,20 @@ export default function SeqSieve({ setPage }) {
       {result && <div className={stale ? "results stale" : "results"}>
         <ResultPlate summary={{ ...result.summary, runtime: "browser local" }} />
         <Tabs sections={{
-          [isFastq ? "Deduplicated FASTQ" : "Deduplicated FASTA"]: () => <SequencePreview text={isFastq ? result.exports.fastq : result.exports.fasta} />,
+          [isFastq ? "Deduplicated FASTQ" : "Deduplicated FASTA"]: () => <ExportPreview exports={result.exports} name={isFastq ? "fastq" : "fasta"} />,
           "Duplicate groups": () => <DataTable rows={result.duplicateGroups.map((g) => ({ group_id: g.groupId, representative_id: g.representativeId, count: g.count, key_hash: g.keyHash }))} caption="Duplicate sequence groups (member count per group)" csvName="seqsieve_duplicate_groups" />,
           "Mapping table": () => <DataTable rows={result.mappingRows} caption="Original-to-representative sequence mapping" csvName="seqsieve_mapping" />,
           "Counts": () => <DataTable rows={result.countRows} caption="Sequence counts before and after deduplication" csvName="seqsieve_counts" />,
-          "JSON metadata": () => <SequencePreview text={result.exports.json} />,
+          "JSON metadata": () => <ExportPreview exports={result.exports} name="json" />,
         }} />
         <WarningPanel warnings={result.warnings} caveats={result.caveats} />
         <MethodRecipeCard methods={result.methods} settings={run.settings} />
         <ExportPantry tool="seqsieve" inputName={run.input.name} exports={result.exports} />
+        {failed && <p className="alert" role="alert">{failed}</p>}
         <div className="send-row">
-          <button className="button secondary" onClick={() => sendTo("ReadLens", isFastq ? "fastq" : "fasta", isFastq ? result.exports.fastq : result.exports.fasta)}>Send deduplicated {result.format} to ReadLens</button>
-          <button className="button secondary" onClick={() => sendTo("SeqCompare", "fasta", result.exports.fasta)}>Send deduplicated FASTA to SeqCompare</button>
-          {result.sequenceType === "Protein" && <button className="button secondary" onClick={() => sendTo("HMMForge", "faa", result.exports.fasta)}>Send deduplicated protein FASTA to HMMForge</button>}
+          <button className="button secondary" onClick={() => sendTo("ReadLens", isFastq ? "fastq" : "fasta", isFastq ? "fastq" : "fasta")}>Send deduplicated {result.format} to ReadLens</button>
+          <button className="button secondary" onClick={() => sendTo("SeqCompare", "fasta", "fasta")}>Send deduplicated FASTA to SeqCompare</button>
+          {result.sequenceType === "Protein" && <button className="button secondary" onClick={() => sendTo("HMMForge", "faa", "fasta")}>Send deduplicated protein FASTA to HMMForge</button>}
         </div>
       </div>}
       <HelpDrawer><p>SeqSieve performs exact deduplication. It is not CD-HIT, MMseqs2, VSEARCH, BLAST, or HMMER clustering.</p></HelpDrawer>

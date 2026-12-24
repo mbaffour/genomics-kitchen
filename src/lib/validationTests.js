@@ -7,7 +7,7 @@ import { runQC } from "./qcEngine.js";
 import { compareFastaTexts } from "./compareEngine.js";
 import { runHMMForge } from "./hmmPrepEngine.js";
 import { runORFScout } from "./orfEngine.js";
-import { exportTSV } from "./exporters.js";
+import { exportFASTA, exportTSV } from "./exporters.js";
 import { demoData } from "./demoData.js";
 
 export function runValidationTests() {
@@ -63,8 +63,34 @@ export function runValidationTests() {
   add(tests, "SeqCompare core", "2 core keys", comp.core.length, 2);
   const hmm = runHMMForge(demoData.messyProteinFamily, { dedupe: true, minLength: 10, removeBelowMin: true });
   add(tests, "HMMForge filtering", "short sequence removed", hmm.removed.length >= 1, true);
-  add(tests, "Export TSV", "Header plus row", exportTSV([{ a: 1 }], ["a"]).split("\n").length, 2);
+  add(tests, "Export TSV", "Header plus row, final newline", exportTSV([{ a: 1 }], ["a"]), "a\n1\n");
+  addParserTests(tests);
   return tests;
+}
+
+function addParserTests(tests) {
+  const fq = (text) => parseFASTQ(text);
+  const q40 = "@r1\nACGT\n+\nIIII\n@r2\nACGT\n+\nIIII\n@r3\nACGT\n+\nIIII\n";
+  const shape = (p) => `${p.records.length} reads, mean Q ${p.records.reduce((s, r) => s + r.meanQuality, 0) / p.records.length}, ${p.excluded} excluded`;
+  add(tests, "FASTQ trailing blank lines", "3 reads, mean Q 40", shape(fq(`${q40}\n\n`)), "3 reads, mean Q 40, 0 excluded");
+  add(tests, "FASTQ blank line between records", "3 reads, mean Q 40", shape(fq(q40.replace("@r2", "\n@r2"))), "3 reads, mean Q 40, 0 excluded");
+  add(tests, "FASTQ CR-only line ends", "3 reads", shape(fq(q40.replace(/\n/g, "\r"))), "3 reads, mean Q 40, 0 excluded");
+  const zero = fq("@a\n\n+\n\n@b\nAC\n+\nII\n");
+  add(tests, "FASTQ zero-length read", "2 records, empty read has no quality", `${zero.records.length},${zero.records[0].meanQuality},${zero.excluded}`, "2,null,0");
+  const atQual = fq("@a\nACGTA\n+\n@IIII\n@b\nAC\n+\n@I\n");
+  add(tests, "FASTQ quality lines starting with @", "2 records", `${atQual.records.length},${atQual.excluded}`, "2,0");
+  const broken = fq("@a\nACGT\n+\nII\n@b\nAC\n+\nII\n@c\nACGT\n+\n");
+  add(tests, "FASTQ broken and truncated records are excluded", "only b kept", `${broken.records.map((r) => r.id).join()};${broken.excluded}`, "b;2");
+  const wrapped = fq("@a\nAC\nGT\n+\nII\nII\n");
+  add(tests, "FASTQ wrapped records are refused with a reason", "0 records, message", `${wrapped.records.length},${/wrapped/.test(wrapped.warnings.join(" "))}`, "0,true");
+  add(tests, "FASTA digits and spaces", "acgtacgtggcc", parseFASTA(">a\n1 acgt acgt\n11 ggcc\n").records[0].sequence, "acgtacgtggcc");
+  add(tests, "Gzip input is named", "gzip message", thrownMessage(() => parseFASTA("\u001f\ufffd\u0008")).includes("gzip"), true);
+  const two = exportFASTA([{ id: "a", sequence: "ACGT" }, { id: "b", sequence: "GG" }]);
+  add(tests, "Concatenated FASTA exports keep every record", "4 records", parseFASTA(two + two).records.length, 4);
+}
+
+function thrownMessage(run) {
+  try { run(); return ""; } catch (error) { return error.message; }
 }
 
 function add(tests, name, expected, observed, expectedValue) {

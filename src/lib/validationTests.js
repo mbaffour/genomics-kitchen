@@ -71,6 +71,7 @@ export function runValidationTests() {
   addOrfTests(tests);
   addMetricTests(tests);
   addFigureTests(tests);
+  addEmptyExportTest(tests);
   const repeated = groupWarnings(Array.from({ length: 39 }, (_, i) => `x: Duplicate ID also seen at record ${i + 1}`).concat("y: Empty sequence."));
   add(tests, "Repeated warnings are grouped", "2 lines, count shown", `${repeated.length},${repeated[0].includes("39 times")},${repeated[1]}`, "2,true,y: Empty sequence.");
   return tests;
@@ -92,6 +93,7 @@ function addParserTests(tests) {
   const wrapped = fq("@a\nAC\nGT\n+\nII\nII\n");
   add(tests, "FASTQ wrapped records are refused with a reason", "0 records, message", `${wrapped.records.length},${/wrapped/.test(wrapped.warnings.join(" "))}`, "0,true");
   add(tests, "FASTA digits and spaces", "acgtacgtggcc", parseFASTA(">a\n1 acgt acgt\n11 ggcc\n").records[0].sequence, "acgtacgtggcc");
+  add(tests, "FASTA CR-only line ends", "a:ACGT,b:GG", parseFASTA(">a\rACGT\r>b\rGG\r").records.map((r) => `${r.id}:${r.sequence}`).join(), "a:ACGT,b:GG");
   add(tests, "Gzip input is named", "gzip message", thrownMessage(() => parseFASTA("\u001f\ufffd\u0008")).includes("gzip"), true);
   const two = exportFASTA([{ id: "a", sequence: "ACGT" }, { id: "b", sequence: "GG" }]);
   add(tests, "Concatenated FASTA exports keep every record", "4 records", parseFASTA(two + two).records.length, 4);
@@ -147,6 +149,9 @@ function addOrfTests(tests) {
   add(tests, "Minimum ORF length 0 or blank is refused", "both say why", ["0", ""].map((minNt) => thrownMessage(() => runORFScout(">x\nATGAAATAA", { minNt })).includes("at least 3")).join(), "true,true");
   const rna = runORFScout(">x\nAUGAAACCCUAA", { minNt: 9, strand: "forward" });
   add(tests, "RNA is accepted by ORFScout", "one ORF, no warning", `${rna.orfs.length},${rna.warnings.length}`, "1,0");
+  let large = "";
+  try { large = String(runORFScout(`>g\n${"ATGAAATAA".repeat(200000)}`, { minNt: 9, strand: "forward" }).orfs.length); } catch (error) { large = error.message; }
+  add(tests, "ORFScout 200,000 ORFs in one record", "200000", large, "200000");
   add(tests, "Empty record is warned once", "1", runORFScout(">x\n", {}).warnings.length, 1);
 }
 
@@ -219,6 +224,11 @@ function addFigureTests(tests) {
   const series = orfSeries(data.tracks);
   const orfSvg = orfFigure({ ...data, series, showKey: true }).svg;
   add(tests, "ORF map draws one track per record with its key", "2 records, every ORF, partial in the key", `${data.tracks.length},${(orfSvg.match(/class="orf"/g) || []).length === run.orfs.length},${series.length},${keyOf(orfSvg) === keyOf(keyFigure(series).svg)}`, "2,true,3,true");
+}
+
+function addEmptyExportTest(tests) {
+  const none = compareFastaTexts([{ name: "a.fasta", text: ">a\nACGT\n" }, { name: "b.fasta", text: ">b\nACGT\n" }], {});
+  add(tests, "No empty exports are offered", "core only", ["coreFasta", "accessoryFasta", "fileSpecificFasta"].map((k) => k in none.exports).join(), "true,false,false");
 }
 
 function thrownMessage(run) {

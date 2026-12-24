@@ -71,9 +71,9 @@ export function compareFastaTexts(inputs, settings = {}) {
     warnings,
     caveats,
     exports: lazyExports({
-      coreFasta: fasta(classified.core),
-      accessoryFasta: fasta(classified.accessory),
-      fileSpecificFasta: fasta(classified.fileSpecific),
+      ...(classified.core.length ? { coreFasta: fasta(classified.core) } : {}),
+      ...(classified.accessory.length ? { accessoryFasta: fasta(classified.accessory) } : {}),
+      ...(classified.fileSpecific.length ? { fileSpecificFasta: fasta(classified.fileSpecific) } : {}),
       presenceTsv: () => exportTSV(matrixRows(), matrixColumns),
       pairwiseTsv: () => exportTSV(overlap, ["fileA", "fileB", "keysA", "keysB", "sharedKeys", "onlyA", "onlyB", "jaccard", "percentAInB", "percentBInA"]),
       summaryReport: () => generateReport({ toolName: "SeqCompare", input, settings, summary, warnings, caveats, methods }),

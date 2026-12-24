@@ -4,13 +4,15 @@ import { keyFigure, legendText } from "../lib/figures.js";
 
 // One figure with its exports and its legend key. `build(showKey)` returns the
 // figure; `series` is the list it was drawn from.
-export default function Figure({ build, series, baseName, label, onCsv }) {
+// `wide` figures keep a legible size on a narrow screen and scroll sideways.
+export default function Figure({ build, series, baseName, label, onCsv, wide = false }) {
   const [showKey, setShowKey] = useState(false);
   const figure = build(showKey);
   const button = (name, onClick) => <button type="button" className="button ghost" onClick={onClick}>{name}</button>;
   return (
     <figure className="pub-figure">
-      <div className="figure-svg" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: figure.svg }} />
+      <div className={wide ? "figure-svg wide" : "figure-svg"} role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: figure.svg }} />
+      {wide && <p className="scroll-hint">Scroll sideways to see the whole figure.</p>}
       <div className="pf-actions">
         <span>Figure</span>
         {button("SVG", () => downloadSVG(figure, baseName))}
@@ -24,7 +26,7 @@ export default function Figure({ build, series, baseName, label, onCsv }) {
         <label className="pf-switch"><input type="checkbox" checked={showKey} onChange={(e) => setShowKey(e.target.checked)} /> Place key on figure</label>
       </div>
       <label className="pf-legend-text">Legend text
-        <textarea readOnly rows={2} value={legendText(series)} onFocus={(e) => e.target.select()} />
+        <textarea readOnly rows={series.length + 1} value={legendText(series)} onFocus={(e) => e.target.select()} />
       </label>
     </figure>
   );

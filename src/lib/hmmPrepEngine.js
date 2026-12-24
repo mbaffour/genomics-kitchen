@@ -103,9 +103,9 @@ export function runHMMForge(text, settings = {}, meta = {}) {
     alerts,
     commands,
     exports: lazyExports({
-      cleanedFasta: fastaOf(kept, false),
-      removedFasta: fastaOf(removed, true),
-      flaggedFasta: fastaOf(flagged, true),
+      ...(kept.length ? { cleanedFasta: fastaOf(kept, false) } : {}),
+      ...(removed.length ? { removedFasta: fastaOf(removed, true) } : {}),
+      ...(flagged.length ? { flaggedFasta: fastaOf(flagged, true) } : {}),
       mappingTsv: () => exportTSV(mappingRows, ["original_index", "original_id", "safe_id", "original_header", "decision", "reasons"]),
       duplicateTsv: () => exportTSV(duplicateRows, ["group_id", "original_id", "representative_id", "count"]),
       qcTsv: () => exportTSV(classifications, ["originalIndex", "originalId", "safeId", "length", "percentX", "percentGaps", "hasInternalStop", "hasTerminalStop", "lengthOutlierStatus", "decision"]),

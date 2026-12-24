@@ -40,6 +40,22 @@ Improvement loop, December 2026 (see `LOOP-2026-12.md`).
 - Numbers change: sequence type is decided by proportion (5,000 nt plus one X is
   DNA, was Protein; `MKRSTVDGHNAY` is Protein, was DNA).
 - Numbers change: digits and spaces inside FASTA sequence lines are not counted.
+- Numbers change: a zero-length FASTQ read has a blank mean quality and is left
+  out of the mean read quality and the low-quality count (it counted as Q0; one
+  Q40 read plus one empty read is now mean Q 40 with 0 low-quality reads, was
+  mean Q 20 with 1).
+- Numbers change: a record with no A, C, G, T or U has a blank `gc_percent` and
+  is left out of the GC histogram and the per-record GC mean (it counted as 0%;
+  `GC` plus `NN` records now give a per-record mean of 100%, was 50%).
+
+### Renamed or changed fields in exports
+
+- ReadLens summary: `exactDuplicateSequences` is `duplicateSequenceGroups` (the
+  count of groups, as before) with `recordsInDuplicateGroups` beside it;
+  `overallMeanQuality` is `meanReadQuality`; `warnings` no longer counts the
+  fixed scientific notes.
+- HMMForge JSON: `lowComplexityRegions` is `lowComplexityWindows` (same count);
+  `molecularWeightNote` is new.
 
 ### Added
 

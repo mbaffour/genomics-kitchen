@@ -61,13 +61,13 @@ Monospace: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace.
 
 ## Component Voice
 
-- Upload area: Input File
+- Upload area: Input
 - Multiple-file upload: Input Files
 - Settings: Analysis Settings
 - Run button: direct scientific action, such as Deduplicate sequences or Find ORFs
-- Progress: Processing Progress
+- Progress: a busy, done or failed state beside the Run button
 - Results: Results Summary
-- Warnings: Scientific Notes & Warnings
+- Warnings: "Warnings about this input", then "Scientific notes"
 - Exports: Export Results
 - Methods paragraph: Methods & Reproducibility
 - Validation tests: Validation

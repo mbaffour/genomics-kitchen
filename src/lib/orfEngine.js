@@ -38,10 +38,8 @@ export function runORFScout(text, settings = {}, meta = {}) {
     // A push loop: spreading a large array into push() overflows the stack.
     for (let i = 0; i < orfs.length; i += 1) allOrfs.push({ ...orfs[i], recordId: record.id, recordIndex, orfId: `${record.id}_orf_${i + 1}` });
   });
-  const strands = settings.strand === "forward" ? ["+"] : settings.strand === "reverse" ? ["-"] : ["+", "-"];
   let translated;
   const translations = () => (translated ??= parsed.records.flatMap((record) => sixFrameTranslation(record.sequence, settings.geneticCode)
-    .filter((frame) => strands.includes(frame.strand))
     .map((frame) => ({ id: `${record.id}_frame_${frame.frame}`, header: `${record.id} strand=${frame.strand} frame=${frame.frame}`, sequence: frame.protein }))));
   const detected = detectSequenceType(parsed.records);
   const alerts = [];
@@ -51,7 +49,7 @@ export function runORFScout(text, settings = {}, meta = {}) {
   const summary = {
     inputSequences: parsed.records.length,
     totalLength: parsed.records.reduce((sum, r) => sum + r.sequence.length, 0),
-    ...(mode === "translation" ? { framesTranslated: parsed.records.length * strands.length * 3 } : {
+    ...(mode === "translation" ? { framesTranslated: parsed.records.length * 6 } : {
       orfsFound: allOrfs.length,
       minimumOrfNtUsed: minNt,
       longestOrf: max(lengths),
@@ -83,11 +81,12 @@ export function runORFScout(text, settings = {}, meta = {}) {
     caveats,
     alerts,
     exports: lazyExports({
-      ...(mode === "translation" ? {} : {
+      // No button for an export that would be empty.
+      ...(!allOrfs.length ? {} : {
         nucleotideFasta: () => exportFASTA(allOrfs.map((o) => ({ header: header(o), sequence: o.nucleotideSequence }))),
         proteinFasta: () => exportFASTA(allOrfs.map((o) => ({ header: header(o), sequence: o.proteinSequence }))),
-        tableTsv: () => exportTSV(tableRows, ORF_COLUMNS),
       }),
+      ...(mode === "translation" ? {} : { tableTsv: () => exportTSV(tableRows, ORF_COLUMNS) }),
       translationFasta: () => exportFASTA(translations()),
       report: () => generateReport({ ...shared, methods }),
       json: () => JSON.stringify(reproducibilityJSON({ ...shared, orfs: tableRows }), null, 2),

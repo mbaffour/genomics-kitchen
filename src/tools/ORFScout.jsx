@@ -77,7 +77,7 @@ function GenomeTrack({ result, fileName }) {
   const title = `Open reading frames: ${fileName}`;
   return (
     <section className="panel">
-      <Figure series={series} baseName={`genomics-kitchen_orfscout_${fileStem(fileName)}_orf_map`} label={title}
+      <Figure wide series={series} baseName={`genomics-kitchen_orfscout_${fileStem(fileName)}_orf_map`} label={title}
         build={(showKey) => orfFigure({ ...data, series, title, showKey })} />
     </section>
   );

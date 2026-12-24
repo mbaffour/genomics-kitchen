@@ -2,7 +2,7 @@
 
 ## 0.3.1
 
-Third and last round of the December loop (see `LOOP-2026-12.md`).
+Third round of the December loop and its close-out (see `LOOP-2026-12.md`).
 
 ### Numbers change
 
@@ -17,6 +17,14 @@ Third and last round of the December loop (see `LOOP-2026-12.md`).
   Still counted as one: a header without spaces on its own after a read with no
   quality, and a record without its `@` straight after a record that is cut
   short. The warning now says that such records can be counted as one.
+- Numbers change: SeqCompare "ID + sequence" no longer applies the
+  reverse-complement option, which reversed the joined ID and sequence. With the
+  option on it now gives the same keys, counts and `key_hash` as with it off.
+  `>AAAC` / `TTT` against `>AAA` / `GTTT` gave 1 core key, now 0; the IDs
+  `iso_t` and `iso_u` with one sequence gave 1 core key, now 2 file-specific
+  (T and U have the same complement, so sequences differing only in T and U
+  could merge the same way). Where no records had merged, counts do not change,
+  but `key_hash` and the keys in the JSON export can.
 
 ### Fixed
 
@@ -27,7 +35,8 @@ Third and last round of the December loop (see `LOOP-2026-12.md`).
 - Putting a setting back to what the run used no longer leaves the results
   marked as out of date.
 - Methods text no longer says reverse-complement matching was on where it was
-  not applied (SeqSieve "ID + sequence", protein input), and no longer lists
+  not applied (SeqSieve and SeqCompare "ID + sequence", protein input), and no
+  longer lists
   sequence options for matching by ID, which is case-sensitive.
 - The in-app Blog page no longer promises a SeqCompare "subset" report.
 - The browser check no longer fails at random on a busy machine.

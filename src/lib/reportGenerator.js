@@ -21,7 +21,7 @@ export function generateMethods(toolName, s = {}, summary = {}) {
   }
   if (toolName === "SeqCompare") {
     const by = { sequence: "exact normalized sequence", id: "parsed ID", record: "exact ID plus normalized sequence" }[s.compareBy || "sequence"];
-    const how = s.compareBy === "id" ? EXACT_IDS : normalisation(s, strands(s, summary.sequenceType));
+    const how = s.compareBy === "id" ? EXACT_IDS : normalisation(s, strands(s, summary.sequenceType, (s.compareBy || "sequence") === "sequence"));
     return `${start} compared ${summary.files} FASTA files by ${by} (${how}). Core keys were present in every file, accessory keys in at least two but not all, and file-specific keys in one. Exact overlap is not evidence of homology.`;
   }
   if (toolName === "ORFScout") {

@@ -100,8 +100,11 @@ export function runValidationTests() {
   const strands = ">a\nAAAC\n>a\nGTTT\n";
   const sieve = (more) => { const r = runDedupe(strands, { sequenceType: "DNA", reverseComplement: true, ...more }); return `${r.summary.uniqueRepresentatives} ${rc(r.methods)}`; };
   add(tests, "SeqSieve methods: reverse-complement only where it is applied", "by mode and type", [sieve({ dedupeMode: "sequence" }), sieve({ dedupeMode: "record" }), sieve({ sequenceType: "Protein" })].join("; "), "1 on; 2 not applied to this comparison; 2 not applied to this comparison");
-  const compare = (more) => rc(compareFastaTexts([{ name: "a.fa", text: ">a\nAAAC\n" }, { name: "b.fa", text: ">a\nGTTT\n" }], { sequenceType: "Auto", reverseComplement: true, ...more }).methods);
-  add(tests, "SeqCompare methods: reverse-complement only where it is applied", "by mode", [compare({ compareBy: "record" }), compare({ compareBy: "sequence", sequenceType: "Protein" })].join("; "), "on; not applied to this comparison");
+  const compare = (more) => { const r = compareFastaTexts([{ name: "a.fa", text: ">a\nAAAC\n" }, { name: "b.fa", text: ">a\nGTTT\n" }], { sequenceType: "Auto", reverseComplement: true, ...more }); return `${r.summary.coreKeys} ${rc(r.methods)}`; };
+  add(tests, "SeqCompare methods: reverse-complement only where it is applied", "by mode and type", [compare({ compareBy: "sequence" }), compare({ compareBy: "record" }), compare({ compareBy: "sequence", sequenceType: "Protein" })].join("; "), "1 on; 0 not applied to this comparison; 0 not applied to this comparison");
+  // Reversing the joined "ID|sequence" string made one key of AAAC|TTT and AAA|GTTT, and of IDs differing only in T and U.
+  const [plain, both] = [false, true].map((reverseComplement) => compareFastaTexts([{ name: "a.fa", text: ">AAAC\nTTT\n>iso_t\nAAACCG\n" }, { name: "b.fa", text: ">AAA\nGTTT\n>iso_u\nAAACCG\n" }], { sequenceType: "DNA", compareBy: "record", reverseComplement }));
+  add(tests, "SeqCompare ID + sequence: reverse-complement leaves keys as written", "0 core off and on, same table", `${plain.summary.coreKeys},${both.summary.coreKeys},${plain.exports.presenceTsv === both.exports.presenceTsv}`, "0,0,true");
   add(tests, "ReadLens methods: no reverse-complement matching for protein", "not applied", rc(runQC(strands, { sequenceType: "Protein", reverseComplement: true }).methods), "not applied to this comparison");
   const byId = runDedupe(">a\nAC\n>A\nAC\n", { dedupeMode: "id" });
   add(tests, "SeqSieve methods: IDs are compared case included", "2 kept, stated", `${byId.summary.uniqueRepresentatives},${byId.methods.includes("by parsed sequence ID (IDs compared exactly, case included; representative: first occurrence)")}`, "2,true");

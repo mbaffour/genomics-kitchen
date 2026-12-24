@@ -88,7 +88,7 @@ export function buildFileKeyMaps(parsedFiles, options) {
     const keyToRecordsMap = new Map();
     file.records.forEach((record) => {
       let key = options.compareBy === "id" ? record.id : options.compareBy === "record" ? `${record.id}|${normalizeSequence(record.sequence, options)}` : normalizeSequence(record.sequence, options);
-      if (options.compareBy !== "id" && options.reverseComplement && ["DNA", "RNA"].includes(options.sequenceType)) key = canonicalizeForReverseComplement(key, options.sequenceType).key;
+      if (options.compareBy !== "id" && options.compareBy !== "record" && options.reverseComplement && ["DNA", "RNA"].includes(options.sequenceType)) key = canonicalizeForReverseComplement(key, options.sequenceType).key;
       if (!keyToRecordsMap.has(key)) keyToRecordsMap.set(key, []);
       keyToRecordsMap.get(key).push(record);
     });

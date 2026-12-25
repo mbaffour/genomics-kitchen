@@ -8,4 +8,6 @@ For FASTQ, review read length, mean quality, low-quality reads, GC/N content, du
 
 Duplicate reads are not automatically bad. Protein files should not use GC/N as biological metrics.
 
-Export QC summary TXT, metrics JSON, record metrics TSV, duplicate sequence TSV, and warnings TSV.
+GC and N percentages are pooled over all bases; the mean of the per-record GC values is listed separately.
+
+Export the report (TXT), reproducibility JSON, record metrics TSV, duplicate sequence TSV, warnings TSV and, when there are any, invalid characters TSV. Each histogram saves as SVG, PNG or CSV, with a legend key (SVG, PNG), legend text, and a switch that places the key on the figure.

@@ -1,3 +1,5 @@
+import { useFailure } from "./useFailure.js";
+import { lazyExports, readExport } from "../lib/lazy.js";
 import { downloadTextFile, timestampedFilename, exportCSV } from "../lib/exporters.js";
 
 // Tabular view of quantitative results. `limit` caps the on-screen preview, but
@@ -5,9 +7,12 @@ import { downloadTextFile, timestampedFilename, exportCSV } from "../lib/exporte
 // spreadsheet-ready for downstream analysis / figures.
 export default function DataTable({ rows = [], columns, limit = 150, caption, csvName = "table" }) {
   const cols = columns || Object.keys(rows[0] || {});
+  const [failed, setFailed] = useFailure(rows);
   if (!rows.length) return null;
   function exportCsv() {
-    downloadTextFile(timestampedFilename(`genomics-kitchen_${csvName}`, "csv"), exportCSV(rows, cols), "text/csv");
+    const { text, error } = readExport(lazyExports({ csv: () => exportCSV(rows, cols) }), "csv");
+    setFailed(error || "");
+    if (!error) downloadTextFile(timestampedFilename(`genomics-kitchen_${csvName}`, "csv"), text, "text/csv");
   }
   return (
     <div className="table-block">
@@ -15,6 +20,7 @@ export default function DataTable({ rows = [], columns, limit = 150, caption, cs
         {caption && <span className="table-caption">{caption}</span>}
         <button type="button" className="button ghost table-csv" onClick={exportCsv}>Download CSV ({rows.length.toLocaleString()} rows)</button>
       </div>
+      {failed && <p className="alert" role="alert">{failed}</p>}
       <div className="table-wrap">
         <table>
           <thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr></thead>

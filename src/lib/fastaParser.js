@@ -1,7 +1,10 @@
+import { assertReadableText } from "./inputCheck.js";
+
 export function parseFASTA(text = "") {
   const warnings = [];
   const records = [];
-  const lines = String(text).replace(/\r\n/g, "\n").split("\n");
+  assertReadableText(text);
+  const lines = String(text).split(/\r\n|\r|\n/);
   let current = null;
   const seenIds = new Map();
 
@@ -21,7 +24,9 @@ export function parseFASTA(text = "") {
       warnings.push(`Ignored text before first FASTA header at line ${lineNo}.`);
       return;
     }
-    current.sequenceLines.push(line.trim());
+    // Spaces and position numbers (GenBank-style blocks) are layout, not residues.
+    if (/\d/.test(line)) current.hasDigits = true;
+    current.sequenceLines.push(line.replace(/[\s\d]+/g, ""));
   });
   if (current) finish(current, lines.length);
   if (!records.length) warnings.push("No FASTA records were detected.");
@@ -39,6 +44,7 @@ export function parseFASTA(text = "") {
       endLine,
       warnings: [...record.warnings],
     };
+    if (record.hasDigits) finalRecord.warnings.push("Digits were removed from the sequence lines.");
     if (!sequence.length) finalRecord.warnings.push("Empty sequence.");
     records.push(finalRecord);
   }

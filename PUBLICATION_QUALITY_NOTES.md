@@ -1,5 +1,9 @@
 # Publication-Quality Review — Genomics Kitchen
 
+> Historical record of an earlier review. Since 0.3.0, figures are drawn by
+> `src/lib/figures.js` (with legend keys and an exportable ORF map);
+> `PubHistogram.jsx` no longer exists.
+
 Review branch: `claude/publication-quality`
 
 This review targets the components that produce **figures or quantitative

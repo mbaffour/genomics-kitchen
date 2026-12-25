@@ -27,7 +27,7 @@ Inspect sequence length, composition, FASTQ Phred+33 quality, duplicate signals,
 
 **SeqCompare: Multi-FASTA Comparison**
 
-Compare two or more FASTA files by exact sequence, ID, or full record. Export core, accessory, file-specific, shared-by-subset, pairwise overlap, and presence/absence results.
+Compare two or more FASTA files by exact sequence, ID, or full record. Export core, accessory, file-specific, pairwise overlap, and presence/absence results with each key's file membership pattern.
 
 **ORFScout: ORF Discovery**
 

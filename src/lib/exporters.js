@@ -4,22 +4,25 @@ export function wrapSequence(sequence, width = 80) {
   return String(sequence || "").match(new RegExp(`.{1,${size}}`, "g"))?.join("\n") || "";
 }
 
+// Every text export ends with a newline, so files can be concatenated safely.
+const lines = (rows) => (rows.length ? `${rows.join("\n")}\n` : "");
+
 export function exportFASTA(records, options = {}) {
-  return records.map((record) => `>${record.header || record.id}\n${wrapSequence(record.sequence || record.representativeSequence || record.proteinSequence || "", options.wrap || 80)}`).join("\n");
+  return lines(records.map((record) => `>${record.header || record.id}\n${wrapSequence(record.sequence || record.representativeSequence || record.proteinSequence || "", options.wrap || 80)}`));
 }
 
 export function exportFASTQ(records) {
-  return records.map((r) => `@${r.header || r.id}\n${r.sequence}\n${r.plusLine || "+"}\n${r.quality || ""}`).join("\n");
+  return lines(records.map((r) => `@${r.header || r.id}\n${r.sequence}\n${r.plusLine || "+"}\n${r.quality || ""}`));
 }
 
 export function exportTSV(rows, columns) {
   const escape = (v) => String(v ?? "").replace(/\t/g, " ").replace(/\r?\n/g, " ");
-  return [columns.join("\t"), ...rows.map((row) => columns.map((col) => escape(row[col])).join("\t"))].join("\n");
+  return lines([columns.join("\t"), ...rows.map((row) => columns.map((col) => escape(row[col])).join("\t"))]);
 }
 
 export function exportCSV(rows, columns) {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [columns.map(esc).join(","), ...rows.map((row) => columns.map((col) => esc(row[col])).join(","))].join("\n");
+  return lines([columns.map(esc).join(","), ...rows.map((row) => columns.map((col) => esc(row[col])).join(","))]);
 }
 
 export const exportJSON = (object) => JSON.stringify(object, null, 2);
@@ -42,5 +45,5 @@ export function downloadTextFile(filename, content, mimeType = "text/plain") {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

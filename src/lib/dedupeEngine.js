@@ -3,9 +3,14 @@ import { parseFASTQ } from "./fastqParser.js";
 import { canonicalizeForReverseComplement, detectSequenceType, normalizeSequence, simpleHash } from "./sequenceUtils.js";
 import { exportFASTA, exportFASTQ, exportTSV } from "./exporters.js";
 import { generateMethods, generateReport, reproducibilityJSON } from "./reportGenerator.js";
+import { assertNotFASTQ, assertReadableText } from "./inputCheck.js";
+import { lazyExports } from "./lazy.js";
+import { max } from "./statsUtils.js";
 
-export function runDedupe(text, settings = {}) {
-  const format = settings.format === "FASTQ" || (settings.format === "Auto" && /^@/.test(text.trim())) ? "FASTQ" : "FASTA";
+export function runDedupe(text, settings = {}, meta = {}) {
+  assertReadableText(text);
+  const format = settings.format === "FASTQ" || ((settings.format || "Auto") === "Auto" && /^\s*@/.test(text.trim())) ? "FASTQ" : "FASTA";
+  if (format === "FASTA") assertNotFASTQ(text, "With Format set to FASTA, SeqSieve");
   const parsed = format === "FASTQ" ? parseFASTQ(text) : parseFASTA(text);
   const sequenceType = settings.sequenceType === "Auto" || !settings.sequenceType ? detectSequenceType(parsed.records) : settings.sequenceType;
   const mode = settings.dedupeMode || "sequence";
@@ -71,18 +76,22 @@ export function runDedupe(text, settings = {}) {
     uniqueRepresentatives: duplicateGroups.length,
     duplicateRecordsCollapsed: parsed.records.length - duplicateGroups.length,
     percentRedundancy: parsed.records.length ? ((parsed.records.length - duplicateGroups.length) / parsed.records.length) * 100 : 0,
-    largestDuplicateGroup: Math.max(0, ...duplicateGroups.map((g) => g.count)),
+    duplicateGroups: duplicateGroups.filter((g) => g.count > 1).length,
+    largestDuplicateGroup: max(duplicateGroups.map((g) => g.count)),
     sequenceType,
     format,
+    ...(format === "FASTQ" ? { excludedRecords: parsed.excluded } : {}),
     warnings: parsed.warnings.length,
   };
-  const warnings = [
-    ...parsed.warnings,
+  const warnings = parsed.warnings;
+  const caveats = [
     "Sifting removes exact duplicates, not related but non-identical sequences.",
     ...(format === "FASTQ" ? ["For FASTQ, deduplication can change apparent read abundance. Keep count tables."] : []),
     ...(settings.reverseComplement ? ["Reverse-complement-aware sifting is only appropriate for nucleotide sequences."] : []),
   ];
+  const input = { ...meta, characters: text.length, records: parsed.records.length };
   const methods = generateMethods("SeqSieve", settings, summary);
+  const groupRows = () => duplicateGroups.map((g) => ({ group_id: g.groupId, representative_id: g.representativeId, count: g.count, key_hash: g.keyHash }));
   return {
     format,
     sequenceType,
@@ -93,15 +102,16 @@ export function runDedupe(text, settings = {}) {
     countRows,
     summary,
     warnings,
-    exports: {
-      fasta: exportFASTA(representatives, { wrap: settings.wrap || 80 }),
-      fastq: format === "FASTQ" ? exportFASTQ(representatives) : "",
-      mappingTsv: exportTSV(mappingRows, Object.keys(mappingRows[0] || { original_index: "" })),
-      groupsTsv: exportTSV(duplicateGroups.map((g) => ({ group_id: g.groupId, representative_id: g.representativeId, count: g.count, key_hash: g.keyHash })), ["group_id", "representative_id", "count", "key_hash"]),
-      countsTsv: exportTSV(countRows, ["representative_id", "representative_header", "count", "group_id", "dedupe_key_hash"]),
-      report: generateReport({ toolName: "SeqSieve", settings, summary, warnings, methods }),
-      json: JSON.stringify(reproducibilityJSON({ toolName: "SeqSieve", settings, summary, warnings, duplicateGroups }), null, 2),
-    },
+    caveats,
+    exports: lazyExports({
+      fasta: () => exportFASTA(representatives, { wrap: settings.wrap || 80 }),
+      ...(format === "FASTQ" ? { fastq: () => exportFASTQ(representatives) } : {}),
+      mappingTsv: () => exportTSV(mappingRows, ["original_index", "original_id", "original_header", "representative_id", "representative_header", "group_id", "sequence_length", "match_orientation", "is_representative", "dedupe_key_hash", "count_for_representative", "mean_quality"]),
+      groupsTsv: () => exportTSV(groupRows(), ["group_id", "representative_id", "count", "key_hash"]),
+      countsTsv: () => exportTSV(countRows, ["representative_id", "representative_header", "count", "group_id", "dedupe_key_hash"]),
+      report: () => generateReport({ toolName: "SeqSieve", input, settings, summary, warnings, caveats, methods }),
+      json: () => JSON.stringify(reproducibilityJSON({ toolName: "SeqSieve", input, settings, summary, warnings, caveats, duplicateGroups }), null, 2),
+    }),
     methods,
   };
 }
